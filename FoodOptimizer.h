@@ -1,0 +1,714 @@
+#pragma once
+#include "lib/Math/Numeric/IsFinite.h"
+#include "lib/Math/Numeric/Pow2.h"
+#include "lib/Util/Algorithm/Contain.h"
+#include "lib/Util/Algorithm/Count.h"
+#include "lib/Util/Algorithm/Find.h"
+#include "lib/Util/Algorithm/Sort.h"
+#include "lib/Util/DataStructures/DynamicArray.h"
+#include "lib/Util/DataStructures/GrowableArray.h"
+#include "lib/Util/DataStructures/Heap.h"
+#include "lib/Util/DataStructures/OptionalImpl.h"
+#include "lib/Util/DataStructures/StringSso.h"
+#include "lib/Util/Macro/Lexi.h"
+#include "lib/Util/NoFastMath.h"
+#include "lib/Util/Sjn.h"
+#include "lib/Util/StaticAssert.h"
+//todo: Food::fiber/non_fiber_carbs, Config::normalization_mode{ assume_fiber, normalize }
+namespace FoodOptimizer
+{
+	template<$Floating T>constexpr T kcal_per_protein{ 4 };
+	template<$Floating T>constexpr T kcal_per_carbs  { 4 };
+	template<$Floating T>constexpr T kcal_per_fat    { 9 };
+	template<$Floating T>constexpr T protein2kcal(T protein)noexcept{ return protein * kcal_per_protein<T>; }
+	template<$Floating T>constexpr T carbs2kcal  (T carbs  )noexcept{ return carbs   * kcal_per_carbs  <T>; }
+	template<$Floating T>constexpr T fat2kcal    (T fat    )noexcept{ return fat     * kcal_per_fat    <T>; }
+	template<$Floating T>constexpr T kcal2protein(T kcal   )noexcept{ return kcal    / kcal_per_protein<T>; }
+	template<$Floating T>constexpr T kcal2carbs  (T kcal   )noexcept{ return kcal    / kcal_per_carbs  <T>; }
+	template<$Floating T>constexpr T kcal2fat    (T kcal   )noexcept{ return kcal    / kcal_per_fat    <T>; }
+	namespace details
+	{
+		constexpr bool is_space(c8 c)noexcept { return c == ' ' || c == '\t' || c == '\r' || c == '\n'; }
+		constexpr bool is_digit(c8 c)noexcept { return '0' <= c && c <= '9'; }
+		constexpr StringView8 trim(StringView8 s)noexcept
+		{
+			const c8* pBegin{ s.begin() };
+			const c8* pEnd  { s.end()   };
+			while (pBegin != pEnd && details::is_space(pBegin[0])) ++pBegin;
+			while (pBegin != pEnd && details::is_space(pEnd [-1])) --pEnd;
+			return { pBegin, pEnd };
+		}
+	}
+	template
+	<
+		class T,
+		T Min = []static{ if constexpr($Floating<T>)return -std::numeric_limits<T>::infinity(); else return std::numeric_limits<T>::lowest(); }(),
+		T Max = []static{ if constexpr($Floating<T>)return +std::numeric_limits<T>::infinity(); else return std::numeric_limits<T>::max   (); }()
+	>
+	requires($Int<T> || $Floating<T>)
+	struct Range
+	{
+		T min, max;
+		constexpr Range& operator*=(T r)noexcept
+		{
+			if constexpr ($UInt<T>)
+			{
+				min = (r && min > Max / r) ? Max : min * r;
+				max = (r && max > Max / r) ? Max : max * r;
+			}
+			else
+			{
+				min *= r;
+				max *= r;
+			}
+			return *this;
+		}
+		constexpr T span()const noexcept{ return max - min; }
+		constexpr bool contains(T x)const noexcept{ return min <= x && x <= max; }
+		constexpr bool contains(T numerator, T denominator)const noexcept { return denominator * min <= numerator && (max == std::numeric_limits<T>::infinity() || numerator <= max * denominator); }
+		constexpr T mean()const noexcept requires($Floating<T>){ return (min + max) * T(0.5); }
+		template<auto...args>
+		friend constexpr bool parse_impl(Range& result, Span<const c8>& input)noexcept
+		{
+			static constexpr auto parse{ [](const char* pBegin, const char* pEnd, T& out)static
+			{
+				const StringView8 trimmed{ details::trim({pBegin, pEnd}) };
+				const fast_float::from_chars_result res{ fast_float::from_chars(trimmed.begin(), trimmed.end(), out) };
+				return res && res.ptr == trimmed.end();
+			} };
+			String8 value;
+			if (!Sjn::parse_impl<args...>(value, input)) [[unlikely]] return false;
+			if (const c8* pColon{ value.find(':') })
+			{
+				if (!parse(value.begin(), pColon, result.min))[[unlikely]]return false;
+				if (!parse(pColon + 1, value.end(), result.max))[[unlikely]]return false;
+			}
+			else
+			{
+				if (!parse(value.begin(), value.end(), result.min))[[unlikely]]return false;
+				result.max = result.min;
+			}
+			return result.min <= result.max
+				&& result.min >= Min
+				&& result.max <= Max;
+		}
+	};
+	template<$Floating T>
+	struct Config
+	{
+		struct Target
+		{
+			Range<T, T{0}> kcal;
+			Range<T, T{0}, T{1}> protein_ratio;
+			Range<T, T{0}, T{1}> carbs_ratio;
+			Range<T, T{0}, T{1}> fat_ratio;
+			constexpr bool sjn_parse_on_finish()noexcept
+			{
+				if (!Math::isFinite(kcal.max))[[unlikely]]return false;
+				if (protein_ratio.min + carbs_ratio.min + fat_ratio.min > T{1})[[unlikely]]return false;
+				if (protein_ratio.max + carbs_ratio.max + fat_ratio.max < T{1})[[unlikely]]return false;
+				return true;
+			}
+		};
+		struct Food
+		{
+			struct Serving
+			{
+				T amount;
+				String8 unit;
+				constexpr Serving& operator/=(T r)noexcept{amount /= r; return *this;}
+				template<auto...args>
+				friend constexpr bool parse_impl(Serving& result, Span<const c8>& input)noexcept
+				{
+					String8 value;
+					if (!Sjn::parse_impl<args...>(value, input)) [[unlikely]] return false;
+					//amount = \s*[0-9]+(\.[0-9]*)?\s*
+					//unit   = the rest trimmed
+					const c8* p   { value.begin() };
+					const c8* pEnd{ value.end()   };
+					while (p != pEnd && details::is_space(*p)) ++p;
+					const c8* const pNumber{ p };
+					while (p != pEnd && details::is_digit(*p)) ++p;
+					if (p == pNumber) [[unlikely]] return false;
+					if (p != pEnd && *p == '.')
+					{
+						++p;
+						while (p != pEnd && details::is_digit(*p)) ++p;
+					}
+					if (!fast_float::from_chars(pNumber, p, result.amount)) [[unlikely]] return false;
+					result.unit = details::trim({p, pEnd});
+					return true;
+				}
+			};
+			String8 name;
+			Serving serving;
+			usize split{1};
+			Range<usize> limit{.min{}, .max{usize(-1)}};
+			T kcal;
+			T protein{};
+			T carbs{};
+			T fat{};
+			Opt<T> sugar{};
+			Opt<T> saturated_fat{};
+			Opt<T> unsaturated_fat{};
+			Opt<T> trans_fat{};
+			Opt<T> sodium{};
+			constexpr bool sjn_parse_on_finish()noexcept
+			{
+				if (protein + carbs + fat == T{} && kcal != T{})                                    [[unlikely]]return false;
+				if (split   == 0)                                                                   [[unlikely]]return false;
+				if (!Math::isFinite(kcal   ) || kcal    <= 0)                                       [[unlikely]]return false;
+				if (!Math::isFinite(protein) || protein <  0)                                       [[unlikely]]return false;
+				if (!Math::isFinite(carbs  ) || carbs   <  0)                                       [[unlikely]]return false;
+				if (!Math::isFinite(fat    ) || fat     <  0)                                       [[unlikely]]return false;
+				if (sugar           && (!Math::isFinite(*sugar          ) || *sugar           < 0)) [[unlikely]]return false;
+				if (saturated_fat   && (!Math::isFinite(*saturated_fat  ) || *saturated_fat   < 0)) [[unlikely]]return false;
+				if (unsaturated_fat && (!Math::isFinite(*unsaturated_fat) || *unsaturated_fat < 0)) [[unlikely]]return false;
+				if (trans_fat       && (!Math::isFinite(*trans_fat      ) || *trans_fat       < 0)) [[unlikely]]return false;
+				if (sodium          && (!Math::isFinite(*sodium         ) || *sodium          < 0)) [[unlikely]]return false;
+				serving										/= static_cast<T>(split);
+				limit										*=                split ;
+				kcal										/= static_cast<T>(split);
+				protein										/= static_cast<T>(split);
+				carbs										/= static_cast<T>(split);
+				fat											/= static_cast<T>(split);
+				if(sugar)			*sugar					/= static_cast<T>(split);
+				if(saturated_fat)	*saturated_fat			/= static_cast<T>(split);
+				if(unsaturated_fat)	*unsaturated_fat		/= static_cast<T>(split);
+				if(trans_fat)		*trans_fat				/= static_cast<T>(split);
+				if(sodium)			*sodium					/= static_cast<T>(split);
+				const T macro_kcal{ protein2kcal(protein) + carbs2kcal(carbs) + fat2kcal(fat) };
+				if (kcal > 0 && macro_kcal > 0)
+				{
+					const T ratio{ kcal / macro_kcal };
+					protein *= ratio;
+					carbs   *= ratio;
+					fat     *= ratio;
+					if(sugar)           *sugar           *= ratio;
+					if(saturated_fat)   *saturated_fat   *= ratio;
+					if(unsaturated_fat) *unsaturated_fat *= ratio;
+					if(trans_fat)       *trans_fat       *= ratio;
+				}
+				const T trans{ trans_fat ? *trans_fat : 0 };
+				if ( saturated_fat && !unsaturated_fat) unsaturated_fat.unchecked_emplace(Algo::max(T{}, fat - *saturated_fat   - trans));
+				if (!saturated_fat &&  unsaturated_fat)   saturated_fat.unchecked_emplace(Algo::max(T{}, fat - *unsaturated_fat - trans));
+				return true;
+			}
+		};
+		struct PairedRatio
+		{
+			String8 numerator;
+			String8 denominator;
+			Range<T, T{0}> ratio;
+			constexpr bool sjn_parse_on_finish()noexcept { return numerator != denominator; }
+		};
+		usize max_solution_count{1};
+		Target target;
+		DynamicArray<Food> foods;
+		DynamicArray<PairedRatio> ratios;
+		constexpr bool sjn_parse_on_finish()noexcept
+		{
+			if (!max_solution_count)[[unlikely]]return false;
+			//check identical names
+			if (!foods.empty())
+			{
+				DynamicArray<String8> names{ uninitialized, foods.size() };
+				for (const auto i: iota_up(foods.size()))
+					CTOR_CONST(names[i], foods[i].name);
+				Algo::sort(names, Less{});
+				for (const auto i: iota_up(foods.size() - 1))
+					if (names[i] == names[i + 1])[[unlikely]]
+						return false;
+			}
+			//check & normalize ratio names
+			for (PairedRatio& ratio: ratios)
+			{
+				const Food* pNumerator  { Algo::find_if(foods, [&](const Food& food){ return food.name == ratio.numerator;   }) };if (!pNumerator  )[[unlikely]]return false;
+				const Food* pDenominator{ Algo::find_if(foods, [&](const Food& food){ return food.name == ratio.denominator; }) };if (!pDenominator)[[unlikely]]return false;
+				ratio.ratio *= static_cast<T>(pNumerator->split) / static_cast<T>(pDenominator->split);
+			}
+			return true;
+		}
+	};
+	template<$Floating T>
+	struct Target//looser constraint than Config<T>::Target, used for pruning and scoring only
+	{
+		Range<T, T{0}> kcal;
+		Range<T> protein;	//grams
+		Range<T> carbs;		//grams
+		Range<T> fat;		//grams
+		T ideal_kcal;
+		T ideal_protein;	//grams
+		T ideal_carbs;		//grams
+		T ideal_fat;		//grams
+		constexpr Target(const Config<T>::Target& target)noexcept:
+			kcal         { target.kcal },
+			protein      { .min{kcal2protein(target.kcal.min * target.protein_ratio.min)}, .max{kcal2protein(target.kcal.max * target.protein_ratio.max)} },
+			carbs        { .min{kcal2carbs  (target.kcal.min * target.carbs_ratio  .min)}, .max{kcal2carbs  (target.kcal.max * target.carbs_ratio  .max)} },
+			fat          { .min{kcal2fat    (target.kcal.min * target.fat_ratio    .min)}, .max{kcal2fat    (target.kcal.max * target.fat_ratio    .max)} },
+			ideal_kcal   { target.kcal.mean() },
+			ideal_protein{ kcal2protein(ideal_kcal * target.protein_ratio.mean()) },
+			ideal_carbs  { kcal2carbs  (ideal_kcal * target.carbs_ratio  .mean()) },
+			ideal_fat    { kcal2fat    (ideal_kcal * target.fat_ratio    .mean()) }
+		{}
+		//overshoot never shrinks
+		constexpr T overshoot(T kcal_, T protein_, T carbs_, T fat_)const noexcept
+		{
+			return Math::sqr(         2 * Algo::max(T{}, kcal_    - ideal_kcal    ))
+				+  Math::sqr(protein2kcal(Algo::max(T{}, protein_ - ideal_protein)))
+				+  Math::sqr(carbs2kcal  (Algo::max(T{}, carbs_   - ideal_carbs  )))
+				+  Math::sqr(fat2kcal    (Algo::max(T{}, fat_     - ideal_fat    )));
+		}
+		//if protein2kcal(ideal_protein) + carbs2kcal(ideal_carbs) + fat2kcal(ideal_fat) != ideal_kcal
+		//then score can never reach 0
+		//but optimizer will work towards it nonetheless (like body dysmorphia)
+		constexpr T score(T kcal_, T protein_, T carbs_, T fat_)const noexcept
+		{
+			return Math::sqr(        2 * (kcal_    - ideal_kcal   ))//because kcal is more important than the rest
+				+  Math::sqr(protein2kcal(protein_ - ideal_protein))
+				+  Math::sqr(carbs2kcal  (carbs_   - ideal_carbs  ))
+				+  Math::sqr(fat2kcal    (fat_     - ideal_fat    ));
+		}
+	};
+	template<$Floating T>
+	struct PairedRatio
+	{
+		usize numerator;
+		usize denominator;
+		Range<T, T{0}> ratio;
+	};
+	template<$Floating T>
+	struct Serving
+	{
+		const Config<T>::Food* pFood;
+		usize quantity;
+	};
+	template<$Floating T>
+	struct ScoredQuantities
+	{
+		DynamicArray<usize> quantities;
+		T score;
+		DEFINE_LEXI(score)
+	};
+	template<$Floating T>
+	struct Solution
+	{
+		DynamicArray<Serving<T>> servings;
+		T score;
+		constexpr Solution(const ScoredQuantities<T>& scored_quantities, const Config<T>& config)noexcept: servings{ uninitialized, Algo::count_if(scored_quantities.quantities, [](usize quantity)static{return 0 != quantity;}) }, score{ scored_quantities.score }
+		{
+			Serving<T>* p{ servings.data() };
+			for (const auto i: iota_up(scored_quantities.quantities.size()))
+				if (scored_quantities.quantities[i])
+					CTOR_CONST_AT(p++, &config.foods[i], scored_quantities.quantities[i]);
+		}
+		DEFINE_LEXI(score)
+		constexpr T kcal           ()const noexcept{ T total{}; for (const Serving<T>& serving: servings) total += serving.quantity * serving.pFood->kcal   ; return total; }
+		constexpr T protein        ()const noexcept{ T total{}; for (const Serving<T>& serving: servings) total += serving.quantity * serving.pFood->protein; return total; }
+		constexpr T carbs          ()const noexcept{ T total{}; for (const Serving<T>& serving: servings) total += serving.quantity * serving.pFood->carbs  ; return total; }
+		constexpr T fat            ()const noexcept{ T total{}; for (const Serving<T>& serving: servings) total += serving.quantity * serving.pFood->fat    ; return total; }
+		constexpr T sugar          ()const noexcept{ T total{}; for (const Serving<T>& serving: servings) if (serving.pFood->sugar)           total += serving.quantity * *serving.pFood->sugar          ; return total; }
+		constexpr T saturated_fat  ()const noexcept{ T total{}; for (const Serving<T>& serving: servings) if (serving.pFood->saturated_fat)   total += serving.quantity * *serving.pFood->saturated_fat  ; return total; }
+		constexpr T unsaturated_fat()const noexcept{ T total{}; for (const Serving<T>& serving: servings) if (serving.pFood->unsaturated_fat) total += serving.quantity * *serving.pFood->unsaturated_fat; return total; }
+		constexpr T trans_fat      ()const noexcept{ T total{}; for (const Serving<T>& serving: servings) if (serving.pFood->trans_fat)       total += serving.quantity * *serving.pFood->trans_fat      ; return total; }
+		constexpr T sodium         ()const noexcept{ T total{}; for (const Serving<T>& serving: servings) if (serving.pFood->sodium)          total += serving.quantity * *serving.pFood->sodium         ; return total; }
+		constexpr T protein_ratio  ()const noexcept{ return protein2kcal(protein()) / kcal(); }
+		constexpr T carbs_ratio    ()const noexcept{ return carbs2kcal  (carbs  ()) / kcal(); }
+		constexpr T fat_ratio      ()const noexcept{ return fat2kcal    (fat    ()) / kcal(); }
+	};
+	template<class Compare = Less, $Floating T>
+	requires($Sig<Compare, bool(const Solution<T>, const Solution<T>)>)
+	constexpr DynamicArray<Solution<T>> solve(Config<T>& config)noexcept
+	{
+		const Target<T> target{ config.target };
+		Algo::sort(config.foods, [](const Config<T>::Food& l, const Config<T>::Food& r)static
+		{
+			return  l.limit.span() <  r.limit.span()
+				|| (l.limit.span() == r.limit.span() && l.kcal > r.kcal);
+		});
+		const auto min_ratio_table{ [&]($Sig<T(const typename Config<T>::Food)> auto&& numerator, $Sig<T(const typename Config<T>::Food)> auto&& denominator)
+		{
+			DynamicArray<T> result{ uninitialized, config.foods.size() + 1 };
+			CTOR_CONST(result.back(), std::numeric_limits<T>::infinity());
+			for (const auto i: reversed(iota_up(config.foods.size())))
+				CTOR_CONST(result[i], Algo::min(result[i + 1], denominator(config.foods[i]) > 0 ? numerator(config.foods[i]) / denominator(config.foods[i]) : std::numeric_limits<T>::infinity()));
+			return result;
+		} };
+		const DynamicArray<T> kcal_protein_ratio { min_ratio_table([](const Config<T>::Food& food)static{ return food.kcal; },    [](const Config<T>::Food& food)static{ return food.protein; }) };
+		const DynamicArray<T> kcal_carbs_ratio   { min_ratio_table([](const Config<T>::Food& food)static{ return food.kcal; },    [](const Config<T>::Food& food)static{ return food.carbs;   }) };
+		const DynamicArray<T> kcal_fat_ratio     { min_ratio_table([](const Config<T>::Food& food)static{ return food.kcal; },    [](const Config<T>::Food& food)static{ return food.fat;     }) };
+		const DynamicArray<T> protein_kcal_ratio { min_ratio_table([](const Config<T>::Food& food)static{ return food.protein; }, [](const Config<T>::Food& food)static{ return food.kcal;    }) };
+		const DynamicArray<T> protein_carbs_ratio{ min_ratio_table([](const Config<T>::Food& food)static{ return food.protein; }, [](const Config<T>::Food& food)static{ return food.carbs;   }) };
+		const DynamicArray<T> protein_fat_ratio  { min_ratio_table([](const Config<T>::Food& food)static{ return food.protein; }, [](const Config<T>::Food& food)static{ return food.fat;     }) };
+		const DynamicArray<T> carbs_kcal_ratio   { min_ratio_table([](const Config<T>::Food& food)static{ return food.carbs; },   [](const Config<T>::Food& food)static{ return food.kcal;    }) };
+		const DynamicArray<T> carbs_protein_ratio{ min_ratio_table([](const Config<T>::Food& food)static{ return food.carbs; },   [](const Config<T>::Food& food)static{ return food.protein; }) };
+		const DynamicArray<T> carbs_fat_ratio    { min_ratio_table([](const Config<T>::Food& food)static{ return food.carbs; },   [](const Config<T>::Food& food)static{ return food.fat;     }) };
+		const DynamicArray<T> fat_kcal_ratio     { min_ratio_table([](const Config<T>::Food& food)static{ return food.fat; },     [](const Config<T>::Food& food)static{ return food.kcal;    }) };
+		const DynamicArray<T> fat_protein_ratio  { min_ratio_table([](const Config<T>::Food& food)static{ return food.fat; },     [](const Config<T>::Food& food)static{ return food.protein; }) };
+		const DynamicArray<T> fat_carbs_ratio    { min_ratio_table([](const Config<T>::Food& food)static{ return food.fat; },     [](const Config<T>::Food& food)static{ return food.carbs;   }) };
+		DynamicArray<DynamicArray<PairedRatio<T>>> ratio_table{ [&]
+		{
+			DynamicArray<DynamicArray<PairedRatio<T>>> result{ config.foods.size() + 1 };
+			for (const auto i: iota_up(config.foods.size()))
+			{
+				DynamicArray<PairedRatio<T>>& bucket{ result[i + 1] };
+				bucket.resize_uninitialized([&]
+				{
+					usize count{};//how many ratios can be checked at this exactly depth, not earlier
+					for (const typename Config<T>::PairedRatio& config_ratio: config.ratios)
+						if ((config.foods[i].name == config_ratio.numerator   && Algo::contain_if(Span{ config.foods.data(), config.foods.data() + i }, [&](const Config<T>::Food& food){ return food.name == config_ratio.denominator; })) ||
+							(config.foods[i].name == config_ratio.denominator && Algo::contain_if(Span{ config.foods.data(), config.foods.data() + i }, [&](const Config<T>::Food& food){ return food.name == config_ratio.numerator;   })))
+							++count;
+					return count;
+				}());
+				PairedRatio<T>* p{ bucket.data() };
+				for (const typename Config<T>::PairedRatio& config_ratio: config.ratios)
+					/* */if (config.foods[i].name == config_ratio.numerator)
+					{
+						if (const typename Config<T>::Food* pDenominator{ Algo::find_if(Span{ config.foods.data(), config.foods.data() + i }, [&](const Config<T>::Food& food){ return food.name == config_ratio.denominator; }) })
+							CTOR_CONST_AT(p++, i, config.foods.index_of(pDenominator), config_ratio.ratio);
+					}
+					else if (config.foods[i].name == config_ratio.denominator)
+						if (const typename Config<T>::Food* pNumerator{ Algo::find_if(Span{ config.foods.data(), config.foods.data() + i }, [&](const Config<T>::Food& food){ return food.name == config_ratio.numerator;   }) })
+							CTOR_CONST_AT(p++, config.foods.index_of(pNumerator), i, config_ratio.ratio);
+			}
+			return result;
+		}() };
+		Heap<GrowableArray<ScoredQuantities<T>>, Greater> solutions; solutions.reserve(config.max_solution_count);
+		DynamicArray<usize> current{ config.foods.size(), usize{} };
+	#if 1
+		if (config.foods.empty())[[unlikely]]
+		{
+			if (target.kcal.min == T{} &&
+				target.protein.min == T{} &&
+				target.carbs.min == T{} &&
+				target.fat.min == T{})
+				solutions.unchecked_emplace(current, target.score(T{}, T{}, T{}, T{}));
+		}
+		else[[likely]]
+		{
+			struct Frame
+			{
+				T kcal;
+				T protein;
+				T carbs;
+				T fat;
+				usize quantity;
+			};
+			GrowableArray<Frame> stack; stack.reserve(config.foods.size());
+			stack.unchecked_emplace_back(T{}, T{}, T{}, T{}, config.foods[0].limit.min);
+			while (!stack.empty())
+			{
+				Frame&      frame    { stack.back()     };
+				const usize depth    { stack.size() - 1 };
+				const T     kcal     { frame.kcal       };
+				const T     protein  { frame.protein    };
+				const T     carbs    { frame.carbs      };
+				const T     fat      { frame.fat        };
+				const typename Config<T>::Food& food{ config.foods[depth] };
+				const usize food_limit_max{ food.limit.max };
+				const T     food_kcal     { food.kcal      };
+				const T     food_protein  { food.protein   };
+				const T     food_carbs    { food.carbs     };
+				const T     food_fat      { food.fat       };
+				while (frame.quantity <= food_limit_max)
+				{
+					const usize quantity{ frame.quantity++ };
+					const T new_kcal   { kcal    + static_cast<T>(quantity) * food_kcal    }; if (target.kcal.max    < new_kcal   )                        break;
+					const T new_protein{ protein + static_cast<T>(quantity) * food_protein }; if (target.protein.max < new_protein)                        break;
+					const T new_carbs  { carbs   + static_cast<T>(quantity) * food_carbs   }; if (target.carbs.max   < new_carbs  )                        break;
+					const T new_fat    { fat     + static_cast<T>(quantity) * food_fat     }; if (target.fat.max     < new_fat    )                        break;
+					if (solutions.size() == solutions.capacity() && target.overshoot(new_kcal, new_protein, new_carbs, new_fat) >= solutions.root().score) break;
+					if (target.protein.min > new_protein && target.kcal.   max - new_kcal    < (target.protein.min - new_protein) * kcal_protein_ratio [depth + 1]) continue;
+					if (target.carbs  .min > new_carbs   && target.kcal.   max - new_kcal    < (target.carbs  .min - new_carbs  ) * kcal_carbs_ratio   [depth + 1]) continue;
+					if (target.fat    .min > new_fat     && target.kcal.   max - new_kcal    < (target.fat    .min - new_fat    ) * kcal_fat_ratio     [depth + 1]) continue;
+					if (target.kcal   .min > new_kcal    && target.protein.max - new_protein < (target.kcal   .min - new_kcal   ) * protein_kcal_ratio [depth + 1]) continue;
+					if (target.carbs  .min > new_carbs   && target.protein.max - new_protein < (target.carbs  .min - new_carbs  ) * protein_carbs_ratio[depth + 1]) continue;
+					if (target.fat    .min > new_fat     && target.protein.max - new_protein < (target.fat    .min - new_fat    ) * protein_fat_ratio  [depth + 1]) continue;
+					if (target.kcal   .min > new_kcal    && target.carbs  .max - new_carbs   < (target.kcal   .min - new_kcal   ) * carbs_kcal_ratio   [depth + 1]) continue;
+					if (target.protein.min > new_protein && target.carbs  .max - new_carbs   < (target.protein.min - new_protein) * carbs_protein_ratio[depth + 1]) continue;
+					if (target.fat    .min > new_fat     && target.carbs  .max - new_carbs   < (target.fat    .min - new_fat    ) * carbs_fat_ratio    [depth + 1]) continue;
+					if (target.kcal   .min > new_kcal    && target.fat    .max - new_fat     < (target.kcal   .min - new_kcal   ) * fat_kcal_ratio     [depth + 1]) continue;
+					if (target.protein.min > new_protein && target.fat    .max - new_fat     < (target.protein.min - new_protein) * fat_protein_ratio  [depth + 1]) continue;
+					if (target.carbs  .min > new_carbs   && target.fat    .max - new_fat     < (target.carbs  .min - new_carbs  ) * fat_carbs_ratio    [depth + 1]) continue;
+					current[depth] = quantity;
+					if ([&]
+						{
+							for (const PairedRatio<T>& ratio: ratio_table[depth + 1])
+							{
+								const usize numerator  { current[ratio.numerator  ] };
+								const usize denominator{ current[ratio.denominator] };
+								// if consteval { if (denominator ? !ratio.ratio.contains(static_cast<T>(numerator) / static_cast<T>(denominator)) : (numerator && ratio.ratio.max != std::numeric_limits<T>::infinity()))return false; }//todo: epsilon
+								// else         { if ((numerator || denominator) && !ratio.ratio.contains(static_cast<T>(numerator) / static_cast<T>(denominator)))return false;   }//todo: epsilon
+								if (!ratio.ratio.contains(static_cast<T>(numerator), static_cast<T>(denominator)))return false;//todo: epsilon
+							}
+							return true;
+						}())
+					{
+						if (depth + 1 != config.foods.size())[[likely]]
+						{
+							stack.unchecked_emplace_back(new_kcal, new_protein, new_carbs, new_fat, config.foods[depth + 1].limit.min);
+							break;
+						}
+						else[[unlikely]]if ((target.kcal.min == T{} && new_kcal == T{}) ||
+											(
+												target.kcal                .contains(new_kcal)                             &&
+												config.target.protein_ratio.contains(protein2kcal(new_protein) / new_kcal) &&
+												config.target.carbs_ratio  .contains(carbs2kcal  (new_carbs  ) / new_kcal) &&
+												config.target.fat_ratio    .contains(fat2kcal    (new_fat    ) / new_kcal)
+											))
+						{
+							const T score{ target.score(new_kcal, new_protein, new_carbs, new_fat) };
+							/* */if (solutions.size() < config.max_solution_count)[[unlikely]]solutions.unchecked_emplace(current, score);
+							else if (solutions.root().score > score)              [[unlikely]]solutions.replace_root     (current, score);
+						}
+					}
+				}
+				if (stack.size() == depth + 1)//pop if nothing was pushed
+					stack.pop_back();
+			}
+		}
+	#else
+		[&](this auto&& self, T kcal, T protein, T carbs, T fat, usize depth) -> void
+		{
+			if (depth == config.foods.size())
+			{
+				if ((target.kcal.min == T{} && kcal == T{}) ||
+					(
+						target.kcal                .contains(kcal)                         &&
+						config.target.protein_ratio.contains(protein2kcal(protein) / kcal) &&
+						config.target.carbs_ratio  .contains(carbs2kcal  (carbs  ) / kcal) &&
+						config.target.fat_ratio    .contains(fat2kcal    (fat    ) / kcal)
+					))
+				{
+					const T score{ target.score(kcal, protein, carbs, fat) };
+					/* */if (solutions.size() < config.max_solution_count)[[unlikely]]solutions.unchecked_emplace(current, score);
+					else if (solutions.root().score > score)              [[unlikely]]solutions.replace_root     (current, score);
+				}
+			}
+			else
+			{
+				const typename Config<T>::Food& food{ config.foods[depth] };
+				for (usize quantity{ food.limit.min }; quantity <= food.limit.max; ++quantity)
+				{
+					const T new_kcal   { kcal    + static_cast<T>(quantity) * food.kcal    }; if (target.kcal.max    < new_kcal   )                        break;
+					const T new_protein{ protein + static_cast<T>(quantity) * food.protein }; if (target.protein.max < new_protein)                        break;
+					const T new_carbs  { carbs   + static_cast<T>(quantity) * food.carbs   }; if (target.carbs.max   < new_carbs  )                        break;
+					const T new_fat    { fat     + static_cast<T>(quantity) * food.fat     }; if (target.fat.max     < new_fat    )                        break;
+					if (solutions.size() == solutions.capacity() && target.overshoot(new_kcal, new_protein, new_carbs, new_fat) >= solutions.root().score) break;
+					if (target.protein.min > new_protein && target.kcal.   max - new_kcal    < (target.protein.min - new_protein) * kcal_protein_ratio [depth + 1]) continue;
+					if (target.carbs  .min > new_carbs   && target.kcal.   max - new_kcal    < (target.carbs  .min - new_carbs  ) * kcal_carbs_ratio   [depth + 1]) continue;
+					if (target.fat    .min > new_fat     && target.kcal.   max - new_kcal    < (target.fat    .min - new_fat    ) * kcal_fat_ratio     [depth + 1]) continue;
+					if (target.kcal   .min > new_kcal    && target.protein.max - new_protein < (target.kcal   .min - new_kcal   ) * protein_kcal_ratio [depth + 1]) continue;
+					if (target.carbs  .min > new_carbs   && target.protein.max - new_protein < (target.carbs  .min - new_carbs  ) * protein_carbs_ratio[depth + 1]) continue;
+					if (target.fat    .min > new_fat     && target.protein.max - new_protein < (target.fat    .min - new_fat    ) * protein_fat_ratio  [depth + 1]) continue;
+					if (target.kcal   .min > new_kcal    && target.carbs  .max - new_carbs   < (target.kcal   .min - new_kcal   ) * carbs_kcal_ratio   [depth + 1]) continue;
+					if (target.protein.min > new_protein && target.carbs  .max - new_carbs   < (target.protein.min - new_protein) * carbs_protein_ratio[depth + 1]) continue;
+					if (target.fat    .min > new_fat     && target.carbs  .max - new_carbs   < (target.fat    .min - new_fat    ) * carbs_fat_ratio    [depth + 1]) continue;
+					if (target.kcal   .min > new_kcal    && target.fat    .max - new_fat     < (target.kcal   .min - new_kcal   ) * fat_kcal_ratio     [depth + 1]) continue;
+					if (target.protein.min > new_protein && target.fat    .max - new_fat     < (target.protein.min - new_protein) * fat_protein_ratio  [depth + 1]) continue;
+					if (target.carbs  .min > new_carbs   && target.fat    .max - new_fat     < (target.carbs  .min - new_carbs  ) * fat_carbs_ratio    [depth + 1]) continue;
+					current[depth] = quantity;
+					if ([&]
+						{
+							for (const PairedRatio<T>& ratio: ratio_table[depth + 1])
+							{
+								const usize numerator  { current[ratio.numerator  ] };
+								const usize denominator{ current[ratio.denominator] };
+								if consteval { if (denominator ? !ratio.ratio.contains(static_cast<T>(numerator) / static_cast<T>(denominator)) : (numerator && ratio.ratio.max != std::numeric_limits<T>::infinity()))return false; }//todo: epsilon
+								else         { if ((numerator || denominator) && !ratio.ratio.contains(static_cast<T>(numerator) / static_cast<T>(denominator)))return false;   }//todo: epsilon
+							}
+							return true;
+						}())
+						self(new_kcal, new_protein, new_carbs, new_fat, depth + 1);
+				}
+			}
+		}({}, {}, {}, {}, {});
+	#endif
+		DynamicArray<Solution<T>> result{ uninitialized, solutions.size() };
+		Solution<T>* p{ result.data() };
+		for (const ScoredQuantities<T>& scored_quantities: solutions)
+			CTOR_CONST_AT(p++, scored_quantities, config);
+		Algo::sort(result, Compare{});
+		return result;
+	}
+	namespace tests
+	{
+		using T = f64;
+		constexpr Sjn::ParsingOptions parseOpts{ .RollBackOnFail = 0, .Comment = 1, .KeyVerify = 1, .SlashU = 0, .AllowUnknowns = 0, .AllowMissing = 1, .WtfVerify = 1 };
+		consteval bool fail(StringView8 input)noexcept
+		{
+			Config<T> config;
+			return !Sjn::parse<parseOpts>(config, input);
+		}
+		consteval bool success(usize expected_solution_count, StringView8 input)noexcept
+		{
+			Config<T> config;
+			if(!Sjn::parse<parseOpts>(config, input))return false;
+			const DynamicArray<Solution<T>> solutions{ solve(config) };
+			if (solutions.size() != expected_solution_count)return false;
+			return true;
+		}
+		STATIC_ASSERT(fail(R"sjn({
+			max_solution_count:10,
+			target
+			{
+				kcal         "0 : 0"
+				protein_ratio"1 : 1"
+				carbs_ratio  "1 : 1"
+				fat_ratio    "1 : 1"
+				//protein_ratio.min + carbs_ratio.min + fat_ratio.min > 1
+			}
+			foods[]
+			ratios[]
+		})sjn"));
+		STATIC_ASSERT(fail(R"sjn({
+			max_solution_count:10,
+			target
+			{
+				kcal         "0 : 0"
+				protein_ratio"0 : 0.3"
+				carbs_ratio  "0 : 0.3"
+				fat_ratio    "0 : 0.3"
+				//protein_ratio.max + carbs_ratio.max + fat_ratio.max < 1
+			}
+			foods[]
+			ratios[]
+		})sjn"));
+		STATIC_ASSERT(fail(R"sjn({
+			max_solution_count:10,
+			target
+			{
+				kcal         "0 : 0"
+				protein_ratio"0 : 1"
+				carbs_ratio  "0 : 1"
+				fat_ratio    "0 : 1"
+			}
+			foods
+			[
+				{name"a", limit"1: 10" serving"1 unit", kcal: 10, protein: 1}
+				{name"b", limit"1: 10" serving"1 unit", kcal: 10,            carbs: 1}
+			]
+			ratios
+			[
+				{ numerator"a" denominator"c" ratio"0:0.5" }//denominator "c" does not exist in foods
+			]
+		})sjn"));
+		STATIC_ASSERT(fail(R"sjn({
+			max_solution_count:10,
+			target
+			{
+				kcal         "0 : 0"
+				protein_ratio"0 : 1"
+				carbs_ratio  "0 : 1"
+				fat_ratio    "0 : 1"
+			}
+			foods
+			[
+				{name"a", limit"1: 10" serving"1 unit", kcal: 10, protein: 1}
+				{name"b", limit"1: 10" serving"1 unit", kcal: 10,            carbs: 1}
+			]
+			ratios
+			[
+				{ numerator"a" denominator"a" ratio"0:0.5" }//numerator == denominator
+			]
+		})sjn"));
+		STATIC_ASSERT(success(1, R"sjn({
+			max_solution_count:10,
+			target
+			{
+				kcal         "0 : 0"
+				protein_ratio"0 : 1"
+				carbs_ratio  "0 : 1"
+				fat_ratio    "0 : 1"
+			}
+			foods[]
+			ratios[]
+		})sjn"));
+		STATIC_ASSERT(success(10, R"sjn({
+			max_solution_count:100000,
+			target
+			{
+				kcal         "10 : 100"
+				protein_ratio"0  : 1"
+				carbs_ratio  "0  : 1"
+				fat_ratio    "0  : 1"
+			}
+			foods
+			[
+				{name"a", serving"1 unit", kcal: 10, protein: 1}
+			]
+			ratios[]
+		})sjn"));
+		STATIC_ASSERT(success(5, R"sjn({
+			max_solution_count:100000,
+			target
+			{
+				kcal         "10  : 100"
+				protein_ratio"0.5 : 1"
+				carbs_ratio  "0.5 : 1"
+				fat_ratio    "0   : 1"
+			}
+			foods
+			[
+				{name"a", serving"1 unit", kcal: 10, protein: 1}
+				{name"b", serving"1 unit", kcal: 10,            carbs: 1}
+			]
+			ratios[]
+		})sjn"));
+		STATIC_ASSERT(success(1, R"sjn({
+			max_solution_count:100000,
+			target
+			{
+				kcal         "10  : 100"
+				protein_ratio"0.5 : 1"
+				carbs_ratio  "0.5 : 1"
+				fat_ratio    "0   : 1"
+			}
+			foods
+			[
+				{name"a", limit"1" serving"1 unit", kcal: 10, protein: 1}
+				{name"b", limit"1" serving"1 unit", kcal: 10,            carbs: 1}
+			]
+			ratios[]
+		})sjn"));
+		STATIC_ASSERT(success(4, R"sjn({
+			max_solution_count:100,
+			target
+			{
+				kcal         "10  : 100"
+				protein_ratio"0.3 : 1"
+				carbs_ratio  "0.3 : 1"
+				fat_ratio    "0   : 1"
+			}
+			foods
+			[
+				{name"a", limit"1: 10" serving"1 unit", kcal: 10, protein: 1}
+				{name"b", limit"1: 10" serving"1 unit", kcal: 10,            carbs: 1}
+			]
+			ratios
+			[
+				{ numerator"a" denominator"b" ratio"0:0.5" }
+			]
+		})sjn"));
+		STATIC_ASSERT(success(2, R"sjn({
+			max_solution_count:100,
+			target
+			{
+				kcal         "10 : 20"
+				protein_ratio"0  : 1"
+				carbs_ratio  "0  : 1"
+				fat_ratio    "0  : 1"
+			}
+			foods
+			[
+				{name"a", limit"1"   serving"1 unit", kcal: 10, protein: 1}
+				{name"b", limit"0:1" serving"1 unit", kcal: 10,            carbs: 1}
+			]
+			ratios
+			[
+				{ numerator"a" denominator"b" ratio"0:inf" }
+			]
+		})sjn"));
+	}
+}

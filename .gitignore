@@ -1,0 +1,13 @@
+*
+!*/
+!*.h
+!*.cpp
+!*.md
+!*.bat
+!*.vcxproj
+!*.png
+!*.sjn
+!.vscode/*.json
+!*.txt
+!.gitignore
+/build/
