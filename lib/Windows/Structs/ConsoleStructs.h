@@ -52,13 +52,13 @@ namespace Windows
 		(white, FOREGROUND_INTENSITY | FOREGROUND_RED | FOREGROUND_GREEN | FOREGROUND_BLUE)
 	);
 	DEFINE_ENUM(CodePageID,u32,
-		(acp       , 0    ),// default to ANSI code page
-		(oemcp     , 1    ),// default to OEM  code page
-		(maccp     , 2    ),// default to MAC  code page
-		(thread_acP, 3    ),// current thread's ANSI code page
-		(symbol    , 42   ),// SYMBOL translations
-		(utf7      , 65000),// UTF-7 translation
-		(utf8      , 65001) // UTF-8 translation
+		(acp       , 0    ),//default to ANSI code page
+		(oemcp     , 1    ),//default to OEM  code page
+		(maccp     , 2    ),//default to MAC  code page
+		(thread_acP, 3    ),//current thread's ANSI code page
+		(symbol    , 42   ),//SYMBOL translations
+		(utf7      , 65000),//UTF-7 translation
+		(utf8      , 65001) //UTF-8 translation
 	);
 
 #pragma pack(push, 1)
@@ -394,5 +394,38 @@ namespace Windows
 		{}
 	};
 	STATIC_ASSERT(sizeof(ReadConsoleData<c16>) == 0x60);
+
+	struct ConsoleConnectInfo//CONSOLE_SERVER_MSG
+	{
+		u32 iconId{};							//0x000
+		u32 hotKey{};							//0x004
+		u32 startupFlags{};						//0x008
+		u16 fillAttribute{};					//0x00C
+		u16 showWindow{};						//0x00E
+		Math::Vector2<i16> screenBufferSize{};	//0x010
+		Math::Vector2<i16> windowSize{};		//0x014
+		Math::Vector2<i16> windowOrigin{};		//0x018
+		u32 processGroupId{};					//0x01C
+		u8 consoleApp{};						//0x020
+		u8 windowVisible{};						//0x021
+		u16 titleLength{};						//0x022
+		std::array<c16, 261> title{};			//0x024
+		u16 appNameLength{};					//0x22E
+		std::array<c16, 128> appName{};			//0x230
+		u16 curDirLength{};						//0x330
+		std::array<c16, 261> curDir{};			//0x332
+	};
+	STATIC_ASSERT(sizeof(ConsoleConnectInfo) == 0x53C);
+
+	struct ConsoleConnectEa//FILE_FULL_EA_INFORMATION("server") + ConsoleConnectInfo
+	{
+		u32 nextEntryOffset{};											//0x000
+		u8 flags{};														//0x004
+		u8 eaNameLength{ 6 };											//0x005
+		u16 eaValueLength{ sizeof(ConsoleConnectInfo) };				//0x006
+		std::array<c8, 7> eaName{ 's', 'e', 'r', 'v', 'e', 'r', '\0' };	//0x008
+		ConsoleConnectInfo info{};										//0x00F
+	};
+	STATIC_ASSERT(sizeof(ConsoleConnectEa) == 0x54B);
 #pragma pack(pop)
 }

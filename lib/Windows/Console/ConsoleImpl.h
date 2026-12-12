@@ -466,6 +466,7 @@ namespace Windows
 		CONSOLE_RGB_PRINT(blue  , {  0.49f, 1.f, 0.82f }, 0.06f)
 		CONSOLE_RGB_PRINT(indigo, {  0.61f, 1.f, 0.82f }, 0.06f)
 		CONSOLE_RGB_PRINT(violet, {  0.72f, 1.f, 0.82f }, 0.06f)
+		CONSOLE_RGB_PRINT(purple, {  0.83f, 1.f, 0.82f }, 0.06f)
 #undef CONSOLE_RGB_PRINT
 
 		template<c8 delimiter = '\n', $CharOfSizeAny<1, 2> Char, usize N>
