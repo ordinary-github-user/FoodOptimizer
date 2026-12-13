@@ -1,5 +1,5 @@
 #pragma once
-#include "../../Math/Tensor/Tensor.h"
+#include "../../Math/Tensor.h"
 #include "../../Util/BasicTypes.h"
 #include "../../Util/Compiler.h"
 #include "../../Util/Concepts/LinearContainer.h"

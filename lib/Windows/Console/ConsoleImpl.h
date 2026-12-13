@@ -1,6 +1,6 @@
 #pragma once
 #include "../../Math/Color.h"
-#include "../../Math/Tensor/Tensor.h"
+#include "../../Math/Tensor.h"
 #include "../../Util/Concepts/CArray.h"
 #include "../../Util/Concepts/LinearContainer.h"
 #include "../../Util/Concepts/Sig.h"
