@@ -279,7 +279,7 @@ you only have to compile code with 1 compiler, not all 3. my favorite is clang-c
 	]
 	ratios
 	[
-		//i cant swallow Sanitarium Weet-Bix without whey chocolate
+		//because Sanitarium Weet-Bix is choking hazard
 		{ numerator"Sanitarium Weet-Bix"                   denominator"ON Gold Whey Chocolate" ratio"0:4 " }//"Sanitarium Weet-Bix"                   / "ON Gold Whey Chocolate" ∈ [0,  4]
 		{ numerator"Morning Sun 97% Fat Free Fruit Muesli" denominator"ON Gold Whey Chocolate" ratio"0:10" }//"Morning Sun 97% Fat Free Fruit Muesli" / "ON Gold Whey Chocolate" ∈ [0, 10]
 	]
