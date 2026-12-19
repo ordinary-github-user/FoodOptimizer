@@ -116,30 +116,53 @@ namespace FoodOptimizer
 		{
 			struct Serving
 			{
-				T amount;
-				String8 unit;
-				constexpr Serving& operator/=(T r)noexcept{amount /= r; return *this;}
+				struct Quantity
+				{
+					T amount;
+					String8 unit;
+					friend constexpr bool parse(Quantity& result, StringView8 value)noexcept
+					{
+						//amount = \s*[0-9]+(\.[0-9]*)?\s*
+						//unit   = the rest trimmed
+						const c8* pEnd{ value.end() };
+						const c8* p   { value.begin() };
+						while (p != pEnd && details::is_space(*p))++p;
+						const c8* const pNumber{ p };
+						while (p != pEnd && details::is_digit(*p))++p;
+						if (p == pNumber) [[unlikely]] return false;
+						if (p != pEnd && *p == '.')
+						{
+							++p;
+							while (p != pEnd && details::is_digit(*p)) ++p;
+						}
+						if (!fast_float::from_chars(pNumber, p, result.amount))[[unlikely]]return false;
+						result.unit = details::trim({p, pEnd});
+						return true;
+					}
+				};
+				Quantity primary;
+				Opt<Quantity> secondary;
+				constexpr Serving& operator/=(T r)noexcept{primary.amount /= r; if(secondary)secondary->amount /= r; return *this;}
 				template<auto...args>
 				friend constexpr bool parse_impl(Serving& result, Span<const c8>& input)noexcept
 				{
 					String8 value;
 					if (!Sjn::parse_impl<args...>(value, input)) [[unlikely]] return false;
-					//amount = \s*[0-9]+(\.[0-9]*)?\s*
-					//unit   = the rest trimmed
-					const c8* p   { value.begin() };
-					const c8* pEnd{ value.end()   };
-					while (p != pEnd && details::is_space(*p)) ++p;
-					const c8* const pNumber{ p };
-					while (p != pEnd && details::is_digit(*p)) ++p;
-					if (p == pNumber) [[unlikely]] return false;
-					if (p != pEnd && *p == '.')
+					const c8* pEnd{ value.end() };
+					const c8* pSecondary{ value.begin() };
+					while (pSecondary != pEnd && *pSecondary != '(')++pSecondary;
+					if (!parse(result.primary, {value.begin(), pSecondary}))[[unlikely]]return false;
+					if (pSecondary == pEnd)return true;
+					else
 					{
-						++p;
-						while (p != pEnd && details::is_digit(*p)) ++p;
+						++pSecondary;
+						const c8* pSecondaryEnd{ pSecondary };
+						while (pSecondaryEnd != pEnd && *pSecondaryEnd != ')')++pSecondaryEnd;
+						if (pSecondaryEnd == pEnd)[[unlikely]]return false;//unpaired '('
+						result.secondary.unchecked_emplace();
+						return parse(*result.secondary, { pSecondary, pSecondaryEnd })
+							&& details::trim({pSecondaryEnd + 1, pEnd}).empty();//there should not be anything other than space after ')'
 					}
-					if (!fast_float::from_chars(pNumber, p, result.amount)) [[unlikely]] return false;
-					result.unit = details::trim({p, pEnd});
-					return true;
 				}
 			};
 			String8 name;

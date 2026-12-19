@@ -69,7 +69,15 @@ INLINE bool impl(CfgMonitor& cfgMonitor)noexcept
 		for (const FoodOptimizer::Serving<T>& serving: solution.servings)
 		{
 			(*pRow)[0] = serving.pFood->name;
-			(*pRow)[1] = StringBuilder8{ serving.quantity * serving.pFood->serving.amount, ' ', serving.pFood->serving.unit }.str();
+			StringBuilder8 unit;
+			unit << serving.quantity * serving.pFood->serving.primary.amount << ' ' << serving.pFood->serving.primary.unit;
+			if (serving.pFood->serving.secondary)
+			{
+				unit << FixedString{ " (" };
+				unit << serving.quantity * serving.pFood->serving.secondary->amount << ' ' << serving.pFood->serving.secondary->unit;
+				unit << ')';
+			}
+			(*pRow)[1] = MOV(unit.str());
 			(*pRow)[2] = StringBuilder8{ flt<1>(serving.pFood->kcal    * serving.quantity) }.str();
 			(*pRow)[3] = StringBuilder8{ flt<1>(serving.pFood->sodium  * serving.quantity) }.str();
 			(*pRow)[4] = StringBuilder8{ flt<1>(serving.pFood->protein * serving.quantity) }.str();
