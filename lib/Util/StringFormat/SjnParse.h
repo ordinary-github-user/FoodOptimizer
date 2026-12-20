@@ -52,7 +52,7 @@ namespace Sjn//(S)uperior (J)son (N)otation
 			return (... || need_init<AllowMissing, typename std::tuple_element<I, std::remove_cvref_t<U>>::type>);
 		}(std::make_index_sequence<std::tuple_size<std::remove_cvref_t<U>>::value>{});
 		else if constexpr ($Reflection<U>) return Reflection::size<U> != 0;
-		else return true;	
+		else return true;
 	}() };
 	template<FixedString string, bool advance = true>
 	INLINE constexpr bool consume_iequal_unsafe(std::conditional_t<advance, c8 const*&, c8 const*> pBegin)noexcept
@@ -158,10 +158,10 @@ namespace Sjn//(S)uperior (J)son (N)otation
 		return c == '\r' || c == '\n' || c == ':' || c == '{' || c == '[' || c == ' ' || c == '\t' || c == '"' || c == '\'' || c == '`' || c == '/';
 #else
 		if constexpr(opts.Comment)return c == '\r' || c == '\n' || c == ':' || c == '{' || c == '[' || c == ' ' || c == '\t' || c == '"' || c == '\'' || c == '`' || c == '/';
-		else/*                  */return c == '\r' || c == '\n' || c == ':' || c == '{' || c == '[' || c == ' ' || c == '\t' || c == '"' || c == '\'' || c == '`';
+		else                      return c == '\r' || c == '\n' || c == ':' || c == '{' || c == '[' || c == ' ' || c == '\t' || c == '"' || c == '\'' || c == '`';
 #endif
 	}
-	
+
 	#define SJN_PARSE_GARBAGE_CASE(c) case c:
 	#define SJN_PARSE_SKIP_GARBAGE_IMPL(Comment,...)							\
 		do																		\
@@ -294,8 +294,8 @@ namespace Sjn//(S)uperior (J)son (N)otation
 				{
 					if (input.empty()) [[unlikely]] return false;
 					const c8 c{ input[0] };
-					if constexpr (opts.Comment) { if (c == ' ' || c == '\t' || c == '\r' || c == '\n' || c == ',' || c == '\'' || c == '"' || c == '`' || c == '{' || c == '}' || c == '[' || c == ']' || c == '/')return true; }
-					else/*                   */ { if (c == ' ' || c == '\t' || c == '\r' || c == '\n' || c == ',' || c == '\'' || c == '"' || c == '`' || c == '{' || c == '}' || c == '[' || c == ']')return true; }
+					if constexpr (opts.Comment){ if (c == ' ' || c == '\t' || c == '\r' || c == '\n' || c == ',' || c == '\'' || c == '"' || c == '`' || c == '{' || c == '}' || c == '[' || c == ']' || c == '/')return true; }
+					else                       { if (c == ' ' || c == '\t' || c == '\r' || c == '\n' || c == ',' || c == '\'' || c == '"' || c == '`' || c == '{' || c == '}' || c == '[' || c == ']')return true; }
 					input += 1;
 				}
 			}
@@ -451,7 +451,7 @@ namespace Sjn//(S)uperior (J)son (N)otation
 		}
 		else SJN_PARSE_RETURN_FAIL();
 	}
-	
+
 	template<ParsingOptions opts, auto...LogError>
 	constexpr bool parse_impl($Char auto& result, Span<const c8>& input)noexcept
 	{
@@ -730,7 +730,7 @@ namespace Sjn//(S)uperior (J)son (N)otation
 			++index;
 		}
 	}
-	
+
 	SJN_PARSE_DYNAMIC_ARRAY
 	{
 		if (input[0] != '[') [[unlikely]]
@@ -760,7 +760,7 @@ namespace Sjn//(S)uperior (J)son (N)otation
 		input += 1;
 		return true;
 	}
-	
+
 	template<ParsingOptions opts, auto...LogError, usize...I>
 	constexpr bool parse_reflection($Reflection auto& result, Span<const c8>& input, std::index_sequence<I...>)noexcept
 	requires(!$ForEach<decltype(result)> && !$String<decltype(result)>)
@@ -789,7 +789,7 @@ namespace Sjn//(S)uperior (J)son (N)otation
 				else return true;
 			}
 		}
-		else 
+		else
 		{
 			Bitset<N> not_seen{ [] static consteval
 			{
