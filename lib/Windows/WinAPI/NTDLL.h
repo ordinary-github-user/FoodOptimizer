@@ -18,7 +18,6 @@ namespace NTDLL
 {
 	INLINE HANDLE NtCurrentProcess() noexcept { return HANDLE(-1); }
 	INLINE HANDLE NtCurrentThread() noexcept { return HANDLE(-2); }
-	DLLCALL_CALLER_CACHED(NtdllDefWindowProc_W, __stdcall, LRESULT, (HWND, hWnd), (UINT, Msg), (WPARAM, wParam), (LPARAM, lParam));
 	DLLCALL_CALLER_CACHED(LdrSetDefaultDllDirectories, __stdcall, NtStatus, (u32, flags));
 	DLLCALL_CALLER_CACHED(LdrLoadDll, __stdcall, NtStatus, (c16*,pSearchPath), (u32*,pDllCharacteristics),(UnicodeString*, pPath),(void**,pBase));
 	DEF_NTDLL_SYSCALL(NtQueryInformationProcess, NtStatus, (HANDLE, hProcess), (Windows::ProcessInfoClass, infoClass), (void*, pProcessInformation), (u32, size),(u32*,pReturnLength));
@@ -31,10 +30,12 @@ namespace NTDLL
 	DEF_NTDLL_SYSCALL(NtCreateFile, NtStatus, (HANDLE*, pHandle), (ACCESS_MASK, accessMask), (ObjectAttributes*, pObjectAttributes), (IO_STATUS_BLOCK*, pIoStatusBlock),(LARGE_INTEGER*, pAllocationSize),(u32, fileAttributes),(u32, shareAccess),(u32, createDisposition),(u32, createOptions),(void*, eaBuffer),(u32, eaLength));
 	DEF_NTDLL_SYSCALL(NtOpenFile, NtStatus, (HANDLE*, pHandle), (ACCESS_MASK, accessMask), (ObjectAttributes*, pObjectAttributes), (IO_STATUS_BLOCK*, pIoStatusBlock),(u32, shareAccess),(u32, openOptions));
 	DEF_NTDLL_SYSCALL(NtClose, NtStatus, (HANDLE, handle));
+	DEF_NTDLL_SYSCALL(NtCreateThreadEx, NtStatus, (HANDLE*, pResult), (ACCESS_MASK, accessMask), (ObjectAttributes*, pObjectAttributes), (HANDLE, hProcess),(std::type_identity_t<u32(__stdcall*)(void*)>, pFunc),(void*, pParam),(Windows::ThreadFlag, flags),(usize, zeroBits),(usize, stackSize),(usize, maxStackSize),(Windows::PS_ATTRIBUTE_LIST<>*, pAttributeList));
 	DEF_NTDLL_SYSCALL(NtQueryDirectoryFileEx, NtStatus, (HANDLE, hFile), (HANDLE, hEvent), (PIO_APC_ROUTINE, pApcRoutine), (void*, pApcContext), (IO_STATUS_BLOCK*, pIoStatusBlock), (void*, pFileInformation), (u32, length), (Windows::FileInformationClass, fileInformationClass), (Windows::QueryDirectoryFlag, queryFlags), (UnicodeString*, pFileName));//1709
 	DEF_NTDLL_SYSCALL(NtAllocateVirtualMemoryEx, NtStatus, (HANDLE, hProcess), (usize*, pAddr), (usize*, pRegionSize), (Windows::MemAllocationFlag, allocationType), (Windows::PageProtectFlag, protect), (MEM_EXTENDED_PARAMETER*, pExtendedParameters), (u32, paramCount));//1803
 	DEF_NTDLL_SYSCALL(NtFreeVirtualMemory, NtStatus, (HANDLE, hProcess), (void**, pAddr), (usize*, pRegionSize), (Windows::MemFreeFlag, freeType));
 	DEF_NTDLL_SYSCALL(NtTerminateProcess, NtStatus, (HANDLE, hProc), (u32, exitCode));
+	DEF_NTDLL_SYSCALL(NtWaitForMultipleObjects, NtStatus, (u32, count), (const HANDLE*, handles), (Windows::WAIT_TYPE, waitType), (BOOLEAN, alertable), (i64*, pTimeout));
 	DEF_NTDLL_SYSCALL(NtWaitForSingleObject, NtStatus, (HANDLE, handle), (bool, alertable), (i64*, pTimeout));
 	DEF_NTDLL_SYSCALL(NtDeviceIoControlFile, NtStatus, (HANDLE, hFile),(HANDLE, hEvent), (PIO_APC_ROUTINE, pApcRoutine), (void*, pApcContext),(IO_STATUS_BLOCK*, pIoStatusBlock),(u32, ioControlCode),(void*, pInputBuffer),(u32, inputLength),(void*, pOutputBuffer),(u32, outputLength));
 	DEF_NTDLL_SYSCALL(NtSetInformationFile, NtStatus, (HANDLE, hFile), (IO_STATUS_BLOCK*, pIoStatusBlock),(void*, pInfo),(u32, size),(Windows::FileInformationClass, fileInformationClass));

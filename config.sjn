@@ -74,25 +74,25 @@
         { name"KFC Original Tenders Crunch Bowl"                           serving"1 serve (293 g)"  kcal:475  protein:25.5  carbs:29.3  fat:27.8 sugar:8.8 saturated_fat:2.5 sodium:1470 }
         { name"KFC Large Chips"                                            serving"1 serve (240 g)"  kcal:567  protein:8.9   carbs:81.1  fat:23   sugar:7.1 saturated_fat:2.2 sodium:1155 }
         { name"KFC Crunchy Jalapeno Slaw"                                  serving"1 serve (181 g)"  kcal:192  protein:2.8   carbs:18.4  fat:11.2 sugar:9.6 saturated_fat:0.9 sodium:309 }
-        //{ name"KFC Large Potato & Gravy"                                   serving"1 serve (450 g)"  kcal:261  protein:7.7   carbs:49.1  fat:3.6  sugar:3.2 saturated_fat:0.5 sodium:2178 }
+        { name"KFC Large Potato & Gravy"                                   serving"1 serve (450 g)"  kcal:261  protein:7.7   carbs:49.1  fat:3.6  sugar:3.2 saturated_fat:0.5 sodium:2178 }
         { name"KFC Regular Potato & Gravy"                                 serving"1 serve (110 g)"  kcal:64   protein:1.9   carbs:12    fat:0.9  sugar:0.8 saturated_fat:0.1 sodium:532 }
         { name"KFC Large Coleslaw"                                         serving"1 serve (450 g)"  kcal:380  protein:4.5   carbs:58.1  fat:14   sugar:43.2 saturated_fat:1.4 sodium:706 }
         { name"KFC Regular Coleslaw"                                       serving"1 serve (110 g)"  kcal:93   protein:1.1   carbs:14.1  fat:3.4  sugar:10.6 saturated_fat:0.3 sodium:173 }
         { name"KFC Dinner Roll"                                            serving"1 serve (39 g)"   kcal:107  protein:4     carbs:16.5  fat:2.4  sugar:2.8 saturated_fat:0.3 sodium:129 }
-        //{ name"KFC Pickle Sauce Dunk Tub"                                  serving"1 serve (130 g)"  kcal:759  protein:0.4   carbs:12.2  fat:79.7 sugar:8.5 saturated_fat:6.3 sodium:793 }
-        //{ name"KFC Regular Gravy"                                          serving"1 serve (110 g)"  kcal:51   protein:1.8   carbs:8.3   fat:1.2  sugar:0.9 saturated_fat:0.1 sodium:695 }
-        //{ name"KFC Liquid Gold Dip"                                        serving"1 serve (24 g)"   kcal:98   protein:0.3   carbs:1.5   fat:10.3 sugar:1 saturated_fat:0.8 sodium:192 }
+        { name"KFC Pickle Sauce Dunk Tub"                                  serving"1 serve (130 g)"  kcal:759  protein:0.4   carbs:12.2  fat:79.7 sugar:8.5 saturated_fat:6.3 sodium:793 }
+        { name"KFC Regular Gravy"                                          serving"1 serve (110 g)"  kcal:51   protein:1.8   carbs:8.3   fat:1.2  sugar:0.9 saturated_fat:0.1 sodium:695 }
+        { name"KFC Liquid Gold Dip"                                        serving"1 serve (24 g)"   kcal:98   protein:0.3   carbs:1.5   fat:10.3 sugar:1 saturated_fat:0.8 sodium:192 }
         //{ name"KFC Doom Dust"                                              serving"1 serve (4 g)"    kcal:12   protein:0.2   carbs:2.5   fat:0.1  sugar:1.3 saturated_fat:0 sodium:348 }
-        //{ name"KFC Creamy Garlic Dip"                                      serving"1 serve (24 g)"   kcal:115  protein:0.5   carbs:3.9   fat:11   sugar:1.4 saturated_fat:0.9 sodium:100 }
-        //{ name"KFC Korean BBQ Dip"                                         serving"1 serve (29 g)"   kcal:45   protein:0.6   carbs:9.4   fat:0.5  sugar:7.8 saturated_fat:0.3 sodium:253 }
-        //{ name"KFC Smoky Maple Dip"                                        serving"1 serve (29 g)"   kcal:55   protein:0.3   carbs:13.3  fat:0.3  sugar:11.1 saturated_fat:0.3 sodium:127 }
-        //{ name"KFC Saucy Tomato Dip"                                       serving"1 serve (29 g)"   kcal:35   protein:0.5   carbs:8.1   fat:0.1  sugar:7.1 saturated_fat:0 sodium:255 }
-        //{ name"KFC Supercharged Dip"                                       serving"1 serve (25 g)"   kcal:105  protein:0.4   carbs:4.2   fat:9.8  sugar:3 saturated_fat:0.8 sodium:185 }
-        //{ name"KFC Sweet & Sour Dip"                                       serving"1 serve (29 g)"   kcal:60   protein:0.1   carbs:13.9  fat:0.4  sugar:10.8 saturated_fat:0 sodium:174 }
-        //{ name"KFC Texas BBQ Dip"                                          serving"1 serve (31 g)"   kcal:52   protein:0.3   carbs:12.4  fat:0.3  sugar:10.5 saturated_fat:0.3 sodium:313 }
-        //{ name"KFC Chimichurri Ranch Dip"                                  serving"1 serve (24 g)"   kcal:112  protein:0.5   carbs:2.9   fat:11.1 sugar:2 saturated_fat:1 sodium:112 }
+        { name"KFC Creamy Garlic Dip"                                      serving"1 serve (24 g)"   kcal:115  protein:0.5   carbs:3.9   fat:11   sugar:1.4 saturated_fat:0.9 sodium:100 }
+        { name"KFC Korean BBQ Dip"                                         serving"1 serve (29 g)"   kcal:45   protein:0.6   carbs:9.4   fat:0.5  sugar:7.8 saturated_fat:0.3 sodium:253 }
+        { name"KFC Smoky Maple Dip"                                        serving"1 serve (29 g)"   kcal:55   protein:0.3   carbs:13.3  fat:0.3  sugar:11.1 saturated_fat:0.3 sodium:127 }
+        { name"KFC Saucy Tomato Dip"                                       serving"1 serve (29 g)"   kcal:35   protein:0.5   carbs:8.1   fat:0.1  sugar:7.1 saturated_fat:0 sodium:255 }
+        { name"KFC Supercharged Dip"                                       serving"1 serve (25 g)"   kcal:105  protein:0.4   carbs:4.2   fat:9.8  sugar:3 saturated_fat:0.8 sodium:185 }
+        { name"KFC Sweet & Sour Dip"                                       serving"1 serve (29 g)"   kcal:60   protein:0.1   carbs:13.9  fat:0.4  sugar:10.8 saturated_fat:0 sodium:174 }
+        { name"KFC Texas BBQ Dip"                                          serving"1 serve (31 g)"   kcal:52   protein:0.3   carbs:12.4  fat:0.3  sugar:10.5 saturated_fat:0.3 sodium:313 }
+        { name"KFC Chimichurri Ranch Dip"                                  serving"1 serve (24 g)"   kcal:112  protein:0.5   carbs:2.9   fat:11.1 sugar:2 saturated_fat:1 sodium:112 }
         { name"KFC Honey Mustard Dip"                                      serving"1 serve (25 g)"   kcal:118  protein:0.6   carbs:4.3   fat:11.1 sugar:3.8 saturated_fat:0.9 sodium:195 }
-        //{ name"KFC Hot Honey Habanero Dip"                                 serving"1 serve (33 g)"   kcal:65   protein:0.3   carbs:15.8  fat:0.3  sugar:13.6 saturated_fat:0.3 sodium:190 }
+        { name"KFC Hot Honey Habanero Dip"                                 serving"1 serve (33 g)"   kcal:65   protein:0.3   carbs:15.8  fat:0.3  sugar:13.6 saturated_fat:0.3 sodium:190 }
     ]
     ratios
     [
