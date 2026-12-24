@@ -273,6 +273,7 @@ namespace FoodOptimizer
 	template<$Floating T>
 	struct Target//looser constraint than Config<T>::Target, used for pruning and scoring only
 	{
+		static constexpr T kcal_weight{ 2 };
 		Range<T, T{0}> kcal;
 		Range<T, T{0}> sodium;
 		Range<T> protein;	//grams
@@ -287,29 +288,39 @@ namespace FoodOptimizer
 			sodium       { target.sodium },
 			protein      { .min{kcal2protein(target.kcal.min * target.protein_ratio.min)}, .max{kcal2protein(target.kcal.max * target.protein_ratio.max)} },
 			carbs        { .min{kcal2carbs  (target.kcal.min * target.carbs_ratio  .min)}, .max{kcal2carbs  (target.kcal.max * target.carbs_ratio  .max)} },
-			fat          { .min{kcal2fat    (target.kcal.min * target.fat_ratio    .min)}, .max{kcal2fat    (target.kcal.max * target.fat_ratio    .max)} },
-			ideal_kcal   { target.kcal.mean() },
-			ideal_protein{ kcal2protein(ideal_kcal * target.protein_ratio.mean()) },
-			ideal_carbs  { kcal2carbs  (ideal_kcal * target.carbs_ratio  .mean()) },
-			ideal_fat    { kcal2fat    (ideal_kcal * target.fat_ratio    .mean()) }
-		{}
+			fat          { .min{kcal2fat    (target.kcal.min * target.fat_ratio    .min)}, .max{kcal2fat    (target.kcal.max * target.fat_ratio    .max)} }
+		{
+			const T K{ target.kcal         .mean()     };//goal kcal
+			const T P{ target.protein_ratio.mean() * K };//goal protein in kcal
+			const T C{ target.carbs_ratio  .mean() * K };//goal carbs   in kcal
+			const T F{ target.fat_ratio    .mean() * K };//goal fat     in kcal
+			//k = p + c + f (in kcal)
+			//  score(p,c,f)     =   w^2(K-k)^2 +  (P-p)^2 + (C-c)^2 + (F-f)^2
+			//d(score(p,c,f))/dp = -2w^2(K-k)   - 2(P-p)
+			//d(score(p,c,f))/dc = -2w^2(K-k)   - 2(C-c)
+			//d(score(p,c,f))/df = -2w^2(K-k)   - 2(F-f)
+			//at global min of score: all 3 derivatives = 0
+			//k,p,c,f at global min are the ideals
+			const T Δ{ (K - P - C - F) / constant<1 + 3 * Math::sqr(kcal_weight)> };
+			ideal_kcal    = K - Δ;
+			ideal_protein = kcal2protein(P + constant<Math::sqr(kcal_weight)> * Δ);
+			ideal_carbs   = kcal2carbs  (C + constant<Math::sqr(kcal_weight)> * Δ);
+			ideal_fat     = kcal2fat    (F + constant<Math::sqr(kcal_weight)> * Δ);
+		}
 		//overshoot never shrinks
 		constexpr T overshoot(T kcal_, T protein_, T carbs_, T fat_)const noexcept
 		{
-			return Math::sqr(         2 * Algo::max(T{}, kcal_    - ideal_kcal    ))
-				+  Math::sqr(protein2kcal(Algo::max(T{}, protein_ - ideal_protein)))
-				+  Math::sqr(carbs2kcal  (Algo::max(T{}, carbs_   - ideal_carbs  )))
-				+  Math::sqr(fat2kcal    (Algo::max(T{}, fat_     - ideal_fat    )));
+			return Math::sqr(kcal_weight * Algo::max(T{}, kcal_    - ideal_kcal    ))
+				+  Math::sqr(protein2kcal (Algo::max(T{}, protein_ - ideal_protein)))
+				+  Math::sqr(carbs2kcal   (Algo::max(T{}, carbs_   - ideal_carbs  )))
+				+  Math::sqr(fat2kcal     (Algo::max(T{}, fat_     - ideal_fat    )));
 		}
-		//if protein2kcal(ideal_protein) + carbs2kcal(ideal_carbs) + fat2kcal(ideal_fat) != ideal_kcal
-		//then score can never reach 0
-		//but optimizer will work towards it nonetheless (like body dysmorphia)
 		constexpr T score(T kcal_, T protein_, T carbs_, T fat_)const noexcept
 		{
-			return Math::sqr(        2 * (kcal_    - ideal_kcal   ))//because kcal is more important than the rest
-				+  Math::sqr(protein2kcal(protein_ - ideal_protein))
-				+  Math::sqr(carbs2kcal  (carbs_   - ideal_carbs  ))
-				+  Math::sqr(fat2kcal    (fat_     - ideal_fat    ));
+			return Math::sqr(kcal_weight * (kcal_    - ideal_kcal   ))
+				+  Math::sqr(protein2kcal  (protein_ - ideal_protein))
+				+  Math::sqr(carbs2kcal    (carbs_   - ideal_carbs  ))
+				+  Math::sqr(fat2kcal      (fat_     - ideal_fat    ));
 		}
 	};
 	template<$Floating T>
@@ -363,7 +374,11 @@ namespace FoodOptimizer
 	constexpr DynamicArray<Solution<T>> solve(Config<T>& config)noexcept
 	{
 		const Target<T> target{ config.target };
-		Algo::sort(config.foods, [](const Config<T>::Food& l, const Config<T>::Food& r)static{ return  l.limit.span() < r.limit.span(); });
+		Algo::stable_sort(config.foods, [](const Config<T>::Food& l, const Config<T>::Food& r)static
+		{
+			if (!l.limit.span() ^ !r.limit.span())return !l.limit.span();
+			else                                  return l.carbs *r.kcal < r.carbs * l.kcal;
+		});
 		const auto min_ratio_table{ [&]($Sig<T(const typename Config<T>::Food)> auto&& numerator, $Sig<T(const typename Config<T>::Food)> auto&& denominator)
 		{
 			DynamicArray<T> result{ uninitialized, config.foods.size() + 1 };
@@ -443,9 +458,10 @@ namespace FoodOptimizer
 					T carbs;
 					T fat;
 					usize quantity;
+					usize quantity_max;//inclusive
 				};
 				GrowableArray<Frame> stack; stack.reserve(config.foods.size());
-				stack.unchecked_emplace_back(T{}, T{}, T{}, T{}, T{}, config.foods[0].limit.min);
+				stack.unchecked_emplace_back(T{}, T{}, T{}, T{}, T{}, config.foods[0].limit.min, config.foods[0].limit.max);
 				while (!stack.empty())
 				{
 					Frame&      frame    { stack.back()     };
@@ -456,20 +472,19 @@ namespace FoodOptimizer
 					const T     carbs    { frame.carbs      };
 					const T     fat      { frame.fat        };
 					const typename Config<T>::Food& food{ config.foods[depth] };
-					const usize food_limit_max{ food.limit.max };
-					const T     food_kcal     { food.kcal      };
-					const T     food_sodium   { food.sodium    };
-					const T     food_protein  { food.protein   };
-					const T     food_carbs    { food.carbs     };
-					const T     food_fat      { food.fat       };
-					while (frame.quantity <= food_limit_max)
+					const T     food_kcal   { food.kcal    };
+					const T     food_sodium { food.sodium  };
+					const T     food_protein{ food.protein };
+					const T     food_carbs  { food.carbs   };
+					const T     food_fat    { food.fat     };
+					while (frame.quantity <= frame.quantity_max)
 					{
 						const usize quantity{ frame.quantity++ };
-						const T new_kcal   { kcal    + static_cast<T>(quantity) * food_kcal    }; if (target.kcal.max    < new_kcal   )                        break;
-						const T new_sodium { sodium  + static_cast<T>(quantity) * food_sodium  }; if (target.sodium.max  < new_sodium )                        break;
-						const T new_protein{ protein + static_cast<T>(quantity) * food_protein }; if (target.protein.max < new_protein)                        break;
-						const T new_carbs  { carbs   + static_cast<T>(quantity) * food_carbs   }; if (target.carbs.max   < new_carbs  )                        break;
-						const T new_fat    { fat     + static_cast<T>(quantity) * food_fat     }; if (target.fat.max     < new_fat    )                        break;
+						const T new_kcal   { kcal    + static_cast<T>(quantity) * food_kcal    };
+						const T new_sodium { sodium  + static_cast<T>(quantity) * food_sodium  };
+						const T new_protein{ protein + static_cast<T>(quantity) * food_protein };
+						const T new_carbs  { carbs   + static_cast<T>(quantity) * food_carbs   };
+						const T new_fat    { fat     + static_cast<T>(quantity) * food_fat     };
 						if (solutions.size() == solutions.capacity() && target.overshoot(new_kcal, new_protein, new_carbs, new_fat) >= solutions.root().score) break;
 						if (target.sodium .min > new_sodium  && target.kcal.   max - new_kcal    < (target.sodium .min - new_sodium ) * kcal_sodium_ratio   [depth + 1]) continue;
 						if (target.protein.min > new_protein && target.kcal.   max - new_kcal    < (target.protein.min - new_protein) * kcal_protein_ratio  [depth + 1]) continue;
@@ -505,7 +520,17 @@ namespace FoodOptimizer
 						{
 							if (depth + 1 != config.foods.size())[[likely]]
 							{
-								stack.unchecked_emplace_back(new_kcal, new_sodium, new_protein, new_carbs, new_fat, config.foods[depth + 1].limit.min);
+								const typename Config<T>::Food& next_food{ config.foods[depth + 1] };
+								stack.unchecked_emplace_back(new_kcal, new_sodium, new_protein, new_carbs, new_fat, next_food.limit.min, [&]LAMBDA_INLINE
+								{
+									usize max{ next_food.limit.max };
+									if (target.kcal   .max - new_kcal    < max * next_food.kcal   ) max = static_cast<usize>((target.kcal   .max - new_kcal   ) / next_food.kcal   );
+									if (target.sodium .max - new_sodium  < max * next_food.sodium ) max = static_cast<usize>((target.sodium .max - new_sodium ) / next_food.sodium );
+									if (target.protein.max - new_protein < max * next_food.protein) max = static_cast<usize>((target.protein.max - new_protein) / next_food.protein);
+									if (target.carbs  .max - new_carbs   < max * next_food.carbs  ) max = static_cast<usize>((target.carbs  .max - new_carbs  ) / next_food.carbs  );
+									if (target.fat    .max - new_fat     < max * next_food.fat    ) max = static_cast<usize>((target.fat    .max - new_fat    ) / next_food.fat    );
+									return max;
+								}());
 								break;
 							}
 							else[[unlikely]]if (target.sodium.contains(new_sodium) &&
@@ -557,6 +582,7 @@ namespace FoodOptimizer
 				struct Task
 				{
 					DynamicArray<usize> quantities;
+					usize max;//inclusive max food quantity this level
 					usize level;
 				};
 				SpinLock lock;//for solutions access
@@ -568,9 +594,10 @@ namespace FoodOptimizer
 						Task task
 						{
 							.quantities{ config.foods.size(), usize{} },
+							.max{ config.foods[0].limit.max },
 							.level{}
 						};
-						task.quantities.front() = config.foods[0].limit.min;
+						task.quantities[0] = config.foods[0].limit.min;
 						return task;
 					}(),
 					[&](Task&& task, auto&& ctx)LAMBDA_INLINE
@@ -589,7 +616,7 @@ namespace FoodOptimizer
 							prefix_carbs   += task.quantities[i] * config.foods[i].carbs;
 							prefix_fat     += task.quantities[i] * config.foods[i].fat;
 						}
-						stack.unchecked_emplace_back(prefix_kcal, prefix_sodium, prefix_protein, prefix_carbs, prefix_fat, task.quantities[task.level], config.foods[task.level].limit.max);
+						stack.unchecked_emplace_back(prefix_kcal, prefix_sodium, prefix_protein, prefix_carbs, prefix_fat, task.quantities[task.level], task.max);
 						while (!stack.empty())
 						{
 							if (ctx.has_idle())
@@ -613,6 +640,7 @@ namespace FoodOptimizer
 												quantities[depth] = frame.quantity;
 												return quantities;
 											}(),
+											frame.quantity_max,
 											depth)) [[likely]]
 											frame.quantity_max = frame.quantity - 1;
 										else [[unlikely]]
@@ -626,19 +654,19 @@ namespace FoodOptimizer
 							const T     carbs    { frame.carbs                   };
 							const T     fat      { frame.fat                     };
 							const typename Config<T>::Food& food{ config.foods[depth] };
-							const T     food_kcal     { food.kcal          };
-							const T     food_sodium   { food.sodium        };
-							const T     food_protein  { food.protein       };
-							const T     food_carbs    { food.carbs         };
-							const T     food_fat      { food.fat           };
+							const T     food_kcal     { food.kcal    };
+							const T     food_sodium   { food.sodium  };
+							const T     food_protein  { food.protein };
+							const T     food_carbs    { food.carbs   };
+							const T     food_fat      { food.fat     };
 							while (frame.quantity <= frame.quantity_max)
 							{
 								const usize quantity{ frame.quantity++ };
-								const T new_kcal   { kcal    + static_cast<T>(quantity) * food_kcal    }; if (target.kcal.max    < new_kcal   )                                                                             break;
-								const T new_sodium { sodium  + static_cast<T>(quantity) * food_sodium  }; if (target.sodium.max  < new_sodium )                                                                             break;
-								const T new_protein{ protein + static_cast<T>(quantity) * food_protein }; if (target.protein.max < new_protein)                                                                             break;
-								const T new_carbs  { carbs   + static_cast<T>(quantity) * food_carbs   }; if (target.carbs.max   < new_carbs  )                                                                             break;
-								const T new_fat    { fat     + static_cast<T>(quantity) * food_fat     }; if (target.fat.max     < new_fat    )                                                                             break;
+								const T new_kcal   { kcal    + static_cast<T>(quantity) * food_kcal    };
+								const T new_sodium { sodium  + static_cast<T>(quantity) * food_sodium  };
+								const T new_protein{ protein + static_cast<T>(quantity) * food_protein };
+								const T new_carbs  { carbs   + static_cast<T>(quantity) * food_carbs   };
+								const T new_fat    { fat     + static_cast<T>(quantity) * food_fat     };
 								if (const T cutoff{ score_cutoff->load(std::memory_order_relaxed) }; cutoff != std::numeric_limits<T>::infinity() && target.overshoot(new_kcal, new_protein, new_carbs, new_fat) >= cutoff) break;
 								if (target.sodium .min > new_sodium  && target.kcal.   max - new_kcal    < (target.sodium .min - new_sodium ) * kcal_sodium_ratio   [depth + 1]) continue;
 								if (target.protein.min > new_protein && target.kcal.   max - new_kcal    < (target.protein.min - new_protein) * kcal_protein_ratio  [depth + 1]) continue;
@@ -674,7 +702,17 @@ namespace FoodOptimizer
 								{
 									if (depth + 1 != config.foods.size())[[likely]]
 									{
-										stack.unchecked_emplace_back(new_kcal, new_sodium, new_protein, new_carbs, new_fat, config.foods[depth + 1].limit.min, config.foods[depth + 1].limit.max);
+										const typename Config<T>::Food& next_food{ config.foods[depth + 1] };
+										stack.unchecked_emplace_back(new_kcal, new_sodium, new_protein, new_carbs, new_fat, next_food.limit.min, [&]LAMBDA_INLINE
+										{
+											usize max{ next_food.limit.max };
+											if (target.kcal   .max - new_kcal    < max * next_food.kcal   ) max = static_cast<usize>((target.kcal   .max - new_kcal   ) / next_food.kcal   );
+											if (target.sodium .max - new_sodium  < max * next_food.sodium ) max = static_cast<usize>((target.sodium .max - new_sodium ) / next_food.sodium );
+											if (target.protein.max - new_protein < max * next_food.protein) max = static_cast<usize>((target.protein.max - new_protein) / next_food.protein);
+											if (target.carbs  .max - new_carbs   < max * next_food.carbs  ) max = static_cast<usize>((target.carbs  .max - new_carbs  ) / next_food.carbs  );
+											if (target.fat    .max - new_fat     < max * next_food.fat    ) max = static_cast<usize>((target.fat    .max - new_fat    ) / next_food.fat    );
+											return max;
+										}());
 										break;
 									}
 									else[[unlikely]]if (target.sodium.contains(new_sodium) &&
@@ -720,7 +758,7 @@ namespace FoodOptimizer
 		Solution<T>* p{ result.data() };
 		for (const ScoredQuantities<T>& scored_quantities: solutions)
 			CTOR_CONST_AT(p++, scored_quantities, config);
-		Algo::sort(result, Compare{});
+		Algo::stable_sort(result, Compare{});
 		return result;
 	}
 	namespace tests

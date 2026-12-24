@@ -26,7 +26,7 @@ struct UnicodeString: StringImpl
 	template<class Self>INLINE constexpr LikePtr<Self, c16> data(this Self&& self)noexcept { return self.Buffer; };
 	template<class Self>INLINE constexpr LikePtr<Self, c16> begin(this Self&& self)noexcept { return self.Buffer; };
 	template<class Self>INLINE constexpr LikePtr<Self, c16> end(this Self&& self)noexcept { return self.begin() + self.size(); };
-	template<class Self>INLINE constexpr Like<Self, c16> operator[](this Self&& self, u8 index)noexcept { return self.Buffer[index]; }
+	template<class Self>INLINE constexpr Like<Self, c16> operator[](this Self&& self, u16 index)noexcept { return self.Buffer[index]; }
 
 	template<class Stream>
 	INLINE constexpr friend Stream& operator<<(Stream& os, const UnicodeString& s)noexcept
