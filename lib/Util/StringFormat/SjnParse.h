@@ -172,7 +172,7 @@ namespace Sjn//(S)uperior (J)son (N)otation
 				FOR_EACH(SJN_PARSE_GARBAGE_CASE, __VA_ARGS__)					\
 					input += 1;													\
 					break;														\
-				IF_ELSE(Comment, case '/': [[unlikely]]							\
+				IF(Comment, case '/': [[unlikely]]								\
 				{																\
 					input += 1;													\
 					if (input.empty()) [[unlikely]] return false;				\
@@ -204,7 +204,7 @@ namespace Sjn//(S)uperior (J)son (N)otation
 						break;													\
 					}															\
 					else [[unlikely]] return false;								\
-				},)																\
+				})																\
 				default:return true;											\
 			}																	\
 		}while(1)

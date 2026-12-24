@@ -70,14 +70,14 @@ public:
 		m_size = N - 1;
 #if TEMPLATE_FOR
 		template for(constexpr auto I: iota<N - 1>)
-			CTOR_CONST_AT(__builtin_addressof(m_array[I]), str[I]);
+			CTOR_CONST(m_array[I], str[I]);
 #elif VARIADIC_STRUCTURED_BINDING
 		static constexpr auto [...I] { iota<N - 1> };
-		(..., CTOR_CONST_AT(__builtin_addressof(m_array[I]), str[I]));
+		(..., CTOR_CONST(m_array[I], str[I]));
 #else
 		[&]<usize...I>(std::index_sequence<I...>)LAMBDA_INLINE
 		{
-			(..., CTOR_CONST_AT(__builtin_addressof(m_array[I]), str[I]));
+			(..., CTOR_CONST(m_array[I], str[I]));
 		}(std::make_index_sequence<N - 1>{});
 #endif
 	}
@@ -106,14 +106,14 @@ public:
 
 #if TEMPLATE_FOR && PACK_INDEXING
 		template for(constexpr auto I: iota<sizeof...(args)>)
-			CTOR_CONST_AT(__builtin_addressof(m_array[I]), FWD(args...[I]));
+			CTOR_CONST(m_array[I], FWD(args...[I]));
 #elif VARIADIC_STRUCTURED_BINDING
 		static constexpr auto [...I] { iota<sizeof...(args)> };
-		(..., CTOR_CONST_AT(__builtin_addressof(m_array[I]), FWD(args)));
+		(..., CTOR_CONST(m_array[I], FWD(args)));
 #else
 		[&]<usize...I>(std::index_sequence<I...>)LAMBDA_INLINE
 		{
-			(..., CTOR_CONST_AT(__builtin_addressof(m_array[I]), FWD(args)));
+			(..., CTOR_CONST(m_array[I], FWD(args)));
 		}(std::make_index_sequence<sizeof...(args)>{});
 #endif
 	}
@@ -170,14 +170,14 @@ public:
 		m_ptr = __builtin_addressof(m_array[0]);
 #if TEMPLATE_FOR
 		template for(constexpr auto I: iota<static_size<decltype(container)>>)
-			CTOR_CONST_AT(__builtin_addressof(m_array[I]), FWD(container)[I]);
+			CTOR_CONST(m_array[I], FWD(container)[I]);
 #elif VARIADIC_STRUCTURED_BINDING
 		static constexpr auto [...I] { iota<static_size<decltype(container)>> };
-		(..., CTOR_CONST_AT(__builtin_addressof(m_array[I]), FWD(container)[I]));
+		(..., CTOR_CONST(m_array[I], FWD(container)[I]));
 #else
 		[&]<usize...I>(std::index_sequence<I...>)LAMBDA_INLINE
 		{
-			(..., CTOR_CONST_AT(__builtin_addressof(m_array[I]), FWD(container)[I]));
+			(..., CTOR_CONST(m_array[I], FWD(container)[I]));
 		}(std::make_index_sequence<static_size<decltype(container)>>{});
 #endif
 	}

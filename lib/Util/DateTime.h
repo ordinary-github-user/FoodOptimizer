@@ -89,7 +89,7 @@ struct FileTime
 private:
 	i64 m_value;
 public:
-	constexpr FileTime()noexcept :m_value{ 0 } {}
+	constexpr FileTime()noexcept :m_value{} {}
 	constexpr explicit FileTime(i64 v)noexcept :m_value{ v } {}
 	template<class T>
 	constexpr explicit FileTime(UnixTime<T> unixTime)noexcept :m_value{ i64{unixTime.value()}*i64{10000000} + 116444736000000000 } {}

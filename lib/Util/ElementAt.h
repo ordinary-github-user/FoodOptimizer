@@ -1,21 +1,19 @@
 #pragma once
 #include "BasicTypes.h"
 #include "Compiler.h"
+#include "Concepts/Reference.h"
+#include "Concepts/Same.h"
+#include "IndexOfType.h"
 #include "Inline.h"
 #include "Macro/MovForward.h"
 #include "StaticAssert.h"
 #include "TypeAt.h"
 
+template<usize N, class...Ts>
+requires(N < sizeof...(Ts))
 #if PACK_INDEXING
-	template<usize N, class...Ts>
-	requires(N < sizeof...(Ts))
-	[[nodiscard]] INLINE constexpr Ts...[N]&& element_at(Ts&&...args)noexcept
-	{
-		return FWD(args...[N]);
-	}
+	[[nodiscard]] INLINE constexpr Ts...[N]&& element_at(Ts&&...args)noexcept{ return FWD(args...[N]); }
 #else
-	template<usize N, class...Ts>
-	requires(N < sizeof...(Ts))
 	[[nodiscard]] INLINE constexpr TYPE_AT<N, Ts...>&& element_at(Ts&&...args)noexcept
 	{
 		return []<usize...I>(std::index_sequence<I...>)static consteval
@@ -24,6 +22,17 @@
 		}(std::make_index_sequence<N>{})(FWD(args)...);
 	}
 #endif
+
+template<$NotCvref T>
+[[nodiscard]] INLINE constexpr decltype(auto) element_of(auto&&...args)noexcept
+requires(1 == (... + (usize{ $Same<T, std::remove_cvref_t<decltype(args)>> })))
+{
+#if PACK_INDEXING
+	return FWD(args...[index_of_type<T, std::remove_cvref_t<decltype(args)>...>]);
+#else
+	return element_at<index_of_type<T, std::remove_cvref_t<decltype(args)>...>>(FWD(args)...);
+#endif
+}
 
 STATIC_ASSERT([]static
 {

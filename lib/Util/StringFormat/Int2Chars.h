@@ -6,7 +6,7 @@
 #include "../Concepts/Char.h"
 #include "../DataStructures/FixedStringImpl.h"
 #include "../DataStructures/StaticStringImpl.h"
-#include "../IndexTypeOf.h"
+#include "../IndexOf.h"
 #include "../Iota.h"
 #include "../Pow10Table.h"
 #include "../SizedInt.h"

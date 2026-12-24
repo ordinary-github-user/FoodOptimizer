@@ -1,13 +1,17 @@
 #pragma once
+#include <limits>
 #include <memory>
 #include <utility>
+#include "../../Math/Numeric/IsNaN.h"
 #include "../Assert.h"
 #include "../Compiler.h"
+#include "../Concepts/Floating.h"
 #include "../Concepts/Reference.h"
 #include "../Inline.h"
+#include "../Like.h"
 #include "../Macro/MovForward.h"
 #include "../Macro/PlacementNew.h"
-#include "../Traits/Like.h"
+#include "../Macro/UnsignedCast.h"
 #include "../Unreachable.h"
 struct InPlace {};
 constexpr InPlace inPlace[[maybe_unused]]{};
@@ -32,7 +36,7 @@ struct Opt<T>
 	#if GCC//gcc bug
 		if consteval
 		{
-			if constexpr (requires{T{}; })CTOR_CONST_AT(__builtin_addressof(m_value));else UNREACHABLE;
+			if constexpr (requires{T{}; })CTOR_CONST(m_value);else UNREACHABLE;
 		}
 	#endif
 	}
@@ -58,7 +62,7 @@ struct Opt<T>
 	{
 		if constexpr(__is_trivially_copyable(T) && sizeof(T) <= 64)//branchless if copyable && copy is cheap
 		{
-			CTOR_CONST_AT(__builtin_addressof(m_value), FWD(arg));
+			CTOR_CONST(m_value, FWD(arg));
 			m_hasValue = true;
 		}
 		else
@@ -71,12 +75,12 @@ struct Opt<T>
 				{
 					if constexpr (!__is_trivially_destructible(T))
 						m_value.~T();
-					CTOR_CONST_AT(__builtin_addressof(m_value), FWD(arg));
+					CTOR_CONST(m_value, FWD(arg));
 				}
 			}
 			else
 			{
-				CTOR_CONST_AT(__builtin_addressof(m_value), FWD(arg));
+				CTOR_CONST(m_value, FWD(arg));
 				m_hasValue = true;
 			}
 		}
@@ -87,7 +91,7 @@ struct Opt<T>
 	{
 		if constexpr (!__is_trivially_destructible(T))
 			ASSERT(!m_hasValue);
-		CTOR_CONST_AT(__builtin_addressof(m_value), FWD(args)...);
+		CTOR_CONST(m_value, FWD(args)...);
 		m_hasValue = true;
 	}
 	INLINE constexpr void emplace(auto&&...args)noexcept
@@ -96,7 +100,7 @@ struct Opt<T>
 		if constexpr (!__is_trivially_destructible(T))
 			if (m_hasValue)
 				m_value.~T();
-		CTOR_CONST_AT(__builtin_addressof(m_value), FWD(args)...);
+		CTOR_CONST(m_value, FWD(args)...);
 		m_hasValue = true;
 	}
 	INLINE constexpr void reset()noexcept
@@ -121,11 +125,11 @@ struct Opt<T>
 	INLINE constexpr Opt(const Opt& rhs)noexcept :m_hasValue{ rhs.m_hasValue }
 	{
 		if (m_hasValue)
-			CTOR_CONST_AT(__builtin_addressof(m_value), rhs.m_value);
+			CTOR_CONST(m_value, rhs.m_value);
 #if GCC//gcc bug
 		else if consteval
 		{
-			if constexpr (requires{T{}; })CTOR_CONST_AT(__builtin_addressof(m_value)); else UNREACHABLE;
+			if constexpr (requires{T{}; })CTOR_CONST(m_value); else UNREACHABLE;
 		}
 #endif
 	}
@@ -133,23 +137,30 @@ struct Opt<T>
 	{
 		if (m_hasValue)
 		{
-			CTOR_CONST_AT(__builtin_addressof(m_value), MOV(rhs.m_value));
+			CTOR_CONST(m_value, MOV(rhs.m_value));
 			rhs.m_hasValue = false;
 		}
 #if GCC//gcc bug
 		else if consteval
 		{
-			if constexpr (requires{T{}; })CTOR_CONST_AT(__builtin_addressof(m_value)); else UNREACHABLE;
+			if constexpr (requires{T{}; })CTOR_CONST(m_value); else UNREACHABLE;
 		}
 #endif
 	}
 	INLINE constexpr bool has_value()const noexcept { return m_hasValue; }
 };
 template<$NotCvref T, T default_value>
-requires(default_value == default_value)
+requires(default_value == default_value || ($Floating<T> && UNSIGNED(default_value) == UNSIGNED(std::numeric_limits<T>::quiet_NaN())))
 struct Opt<T, default_value>
 {
 	OPT_IMPL
+private:
+	static constexpr bool default_is_nan{ []static
+	{
+		if constexpr ($Floating<T>)return UNSIGNED(default_value) == UNSIGNED(std::numeric_limits<T>::quiet_NaN());
+		else                       return false;
+	}() };
+public:
 	T m_value;
 	INLINE constexpr Opt()noexcept :m_value{ default_value } {}
 	INLINE constexpr Opt(InPlace, auto&&...args)noexcept requires(requires{T{ FWD(args)... }; }) : m_value{ FWD(args)... } {}
@@ -157,18 +168,28 @@ struct Opt<T, default_value>
 	INLINE constexpr void unchecked_emplace(auto&&...args)noexcept
 	requires(requires{T{ FWD(args)... }; })
 	{
-		ASSERT(m_value == default_value);
+		if constexpr (default_is_nan)ASSERT(Math::isNaN(m_value));
+		else                         ASSERT(m_value == default_value);
+		emplace(FWD(args)...);
+	}
+	INLINE constexpr void emplace(auto&&...args)noexcept
+	requires(requires{T{ FWD(args)... }; })
+	{
 		if constexpr (sizeof...(args) == 1 && requires{(..., (m_value = FWD(args))); })
 			(..., (m_value = FWD(args)));
 		else
 		{
 			if constexpr (!__is_trivially_destructible(T))
 				m_value.~T();
-			CTOR_CONST_AT(__builtin_addressof(m_value), FWD(args)...);
+			CTOR_CONST(m_value, FWD(args)...);
 		}
 	}
 	INLINE constexpr void reset()noexcept { m_value = default_value; }
-	INLINE constexpr bool has_value()const noexcept { return m_value != default_value; }
+	INLINE constexpr bool has_value()const noexcept
+	{
+		if constexpr (default_is_nan)return !Math::isNaN(m_value);
+		else                         return m_value != default_value;
+	}
 };
 template<$NotCvref T, /*$Sig<bool(const T)>*/ auto is_valid>//cant concept because T might be incomplete
 requires(requires(const T x) { { is_valid(x) }->$Same<bool>; })
@@ -183,13 +204,18 @@ struct Opt<T, is_valid>
 	requires(requires{T{ FWD(args)... }; })
 	{
 		ASSERT(!is_valid(m_value));
+		emplace(FWD(args)...);
+	}
+	INLINE constexpr void emplace(auto&&...args)noexcept
+	requires(requires{T{ FWD(args)... }; })
+	{
 		if constexpr (sizeof...(args) == 1 && requires{(..., (m_value = FWD(args))); })
 			(..., (m_value = FWD(args)));
 		else
 		{
 			if constexpr (!__is_trivially_destructible(T))
 				m_value.~T();
-			CTOR_CONST_AT(__builtin_addressof(m_value), FWD(args)...);
+			CTOR_CONST(m_value, FWD(args)...);
 		}
 	}
 	INLINE constexpr void reset()noexcept = delete;

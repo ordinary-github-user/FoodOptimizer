@@ -1,7 +1,7 @@
 #pragma once
 #include "../../Util/DataStructures/DynamicArray.h"
 #include "../../Util/DateTime.h"
-#include "../../Util/IndexTypeOf.h"
+#include "../../Util/IndexOf.h"
 #include "../../Util/ValueList.h"
 #include "DirectoryMonitor.h"
 namespace Windows

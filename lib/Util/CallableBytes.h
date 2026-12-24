@@ -2,7 +2,7 @@
 #include "BasicTypes.h"
 #include "Compiler.h"
 #include "Macro/Global.h"
-#include "Macro/If.h"
+#include "Macro/IfElse.h"
 #if MSVC
 	#pragma section(".syscall",execute,read)
 	#pragma comment(linker, "/merge:.syscall=.text")

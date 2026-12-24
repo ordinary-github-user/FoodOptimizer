@@ -1,5 +1,5 @@
 #pragma once
-#include "ConsoleImpl.h"
+#include "Impl.h"
 namespace Windows
 {
 	struct CliConsole :public ConsoleImpl<ConsoleConfig{ .append_terminal_reset{1} }>

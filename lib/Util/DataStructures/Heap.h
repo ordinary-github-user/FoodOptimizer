@@ -4,12 +4,12 @@
 #include "../Concepts/Same.h"
 #include "../Concepts/Sig.h"
 #include "../ElementOf.h"
-#include "../IndexTypeOf.h"
+#include "../IndexOf.h"
 #include "../Inline.h"
+#include "../Like.h"
 #include "../Macro/MovForward.h"
 #include "../Macro/PlacementNew.h"
 #include "../StaticAssert.h"
-#include "../Traits/Like.h"
 template<class Compare>
 constexpr bool isHeap($LinearContainer auto&& heap)noexcept
 requires requires{{Compare::operator()(heap[heap.size()], heap[heap.size()])}->$Same<bool>; }

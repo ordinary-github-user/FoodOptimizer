@@ -9,10 +9,10 @@
 #include "CArray.h"
 namespace details
 {
-	template<class>constexpr bool IsStdArrayImpl{ false };
+	template<class>constexpr bool IsStdArrayImpl{};
 	template<class T, usize N>constexpr bool IsStdArrayImpl<std::array<T, N>>{true};
 
-	template<class>constexpr bool IsStdSpanFixedImpl{ false };
+	template<class>constexpr bool IsStdSpanFixedImpl{};
 	template<class T, usize N>requires(N != std::dynamic_extent)constexpr bool IsStdSpanFixedImpl<std::span<T, N>>{true};
 
 	template<class>struct SpanSizeImpl;

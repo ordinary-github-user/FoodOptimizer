@@ -16,8 +16,8 @@
 #include "../Structs/ConsoleStructs.h"
 #include "../WinAPI/NTDLL.h"
 #include "../WinAPI/Win32u.h"
-#include "ConsoleChar2Color.h"
-#include "ConsoleSequence.h"
+#include "Char2Color.h"
+#include "Sequence.h"
 namespace Windows
 {
 	struct ConsoleConfig

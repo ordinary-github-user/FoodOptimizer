@@ -3,7 +3,8 @@
 #include "../Concepts/Sig.h"
 #include "../Concepts/Size.h"
 #include "../Concepts/String.h"
-#include "../IndexTypeOf.h"
+#include "../IndexOf.h"
+#include "../Inline.h"
 #include "../Unreachable.h"
 //https://github.com/ww898/utf-cpp
 enum class HaltAtNull : u8 { no, yes };

@@ -4,8 +4,8 @@
 #include "../Util/Assert.h"
 #include "../Util/BasicTypes.h"
 #include "../Util/Concepts/Floating.h"
+#include "../Util/Like.h"
 #include "../Util/Macro/Lexi.h"
-#include "../Util/Traits/Like.h"
 #include "../Util/Unreachable.h"
 #include "Numeric/Fmod.h"
 
@@ -36,9 +36,9 @@ public:
 	constexpr Rgb()noexcept = default;
 	constexpr Rgb(T red, T green, T blue)noexcept : r{red}, g{green}, b{blue}
 	{
-		ASSERT(r >= T{ 0 } && r <= T{ 1 });
-		ASSERT(g >= T{ 0 } && g <= T{ 1 });
-		ASSERT(b >= T{ 0 } && b <= T{ 1 });
+		ASSERT(r >= T{} && r <= T{ 1 });
+		ASSERT(g >= T{} && g <= T{ 1 });
+		ASSERT(b >= T{} && b <= T{ 1 });
 	}
 	constexpr Rgb(const Rgba<T>& rgba)noexcept: r{rgba.r},g{rgba.g},b{rgba.b} {}
 	constexpr Rgb(const Hsl<T>& hsl)noexcept
@@ -99,10 +99,10 @@ struct Rgba
 	constexpr Rgba()noexcept = default;
 	constexpr Rgba(T red, T green, T blue, T alpha)noexcept : r{red}, g{green}, b{blue}, a{alpha}
 	{
-		ASSERT(r >= T{ 0 } && r <= T{ 1 });
-		ASSERT(g >= T{ 0 } && g <= T{ 1 });
-		ASSERT(b >= T{ 0 } && b <= T{ 1 });
-		ASSERT(a >= T{ 0 } && a <= T{ 1 });
+		ASSERT(r >= T{} && r <= T{ 1 });
+		ASSERT(g >= T{} && g <= T{ 1 });
+		ASSERT(b >= T{} && b <= T{ 1 });
+		ASSERT(a >= T{} && a <= T{ 1 });
 	}
 
 	constexpr Rgba(const Hsla<T>& hsla)noexcept : a{hsla.a}
@@ -193,7 +193,7 @@ struct Bgra<u8>
 //struct Rgba<u8>
 //{
 //	u8 r, g, b, a;
-//	constexpr Rgba() :r{ 0 }, g{ 0 }, b{ 0 }, a{ 1 } {}
+//	constexpr Rgba() :r{}, g{}, b{}, a{ 1 } {}
 //	constexpr Rgba(const Rgba&) = default;
 //	constexpr Rgba(Rgba&&) = default;
 //	constexpr Rgba& operator=(const Rgba&) = default;
@@ -215,8 +215,8 @@ struct Hsl
 	constexpr Hsl()noexcept = default;
 	constexpr Hsl(T hue, T saturation, T lightness)noexcept : h{hue}, s{saturation}, l{lightness}
 	{
-		ASSERT(s >= T{ 0 } && s <= T{ 1 });
-		ASSERT(l >= T{ 0 } && l <= T{ 1 });
+		ASSERT(s >= T{} && s <= T{ 1 });
+		ASSERT(l >= T{} && l <= T{ 1 });
 	}
 	constexpr Hsl(const Hsla<T>& hsla)noexcept: h{hsla.h}, s{hsla.s}, l{hsla.l} {}
 	constexpr Hsl(const Rgb<T>& rgb)noexcept
@@ -229,7 +229,7 @@ struct Hsl
 		{
 			const T d{maxComp - minComp};
 			s = l > T(0.5) ? d / (T{ 2 } - maxComp - minComp) : d / (maxComp + minComp);
-			/* */if (maxComp == rgb.r)h = ((rgb.g - rgb.b) / d + (rgb.g < rgb.b ? T{ 6 } : T{ 0 })) / T{ 6 };
+			/* */if (maxComp == rgb.r)h = ((rgb.g - rgb.b) / d + (rgb.g < rgb.b ? T{ 6 } : T{})) / T{ 6 };
 			else if (maxComp == rgb.g)h = ((rgb.b - rgb.r) / d + T{ 2 }) / T{ 6 };
 			else if (maxComp == rgb.b)h = ((rgb.r - rgb.g) / d + T{ 4 }) / T{ 6 };
 		}
@@ -266,9 +266,9 @@ struct Hsla
 	constexpr Hsla()noexcept = default;
 	constexpr Hsla(T hue, T saturation, T lightness, T alpha)noexcept : h{hue}, s{saturation}, l{lightness}, a{alpha}
 	{
-		ASSERT(s >= T{ 0 } && s <= T{ 1 });
-		ASSERT(l >= T{ 0 } && l <= T{ 1 });
-		ASSERT(a >= T{ 0 } && a <= T{ 1 });
+		ASSERT(s >= T{} && s <= T{ 1 });
+		ASSERT(l >= T{} && l <= T{ 1 });
+		ASSERT(a >= T{} && a <= T{ 1 });
 	}
 
 	constexpr Hsla(const Rgba<T>& rgba)noexcept : a{static_cast<T>(rgba.a)}
@@ -281,7 +281,7 @@ struct Hsla
 		{
 			const T d{maxComp - minComp};
 			s = l > T(0.5) ? d / (T{ 2 } - maxComp - minComp) : d / (maxComp + minComp);
-			/* */if (maxComp == rgba.r)h = ((rgba.g - rgba.b) / d + (rgba.g < rgba.b ? T{ 6 } : T{ 0 })) / T{ 6 };
+			/* */if (maxComp == rgba.r)h = ((rgba.g - rgba.b) / d + (rgba.g < rgba.b ? T{ 6 } : T{})) / T{ 6 };
 			else if (maxComp == rgba.g)h = ((rgba.b - rgba.r) / d + T{ 2 }) / T{ 6 };
 			else if (maxComp == rgba.b)h = ((rgba.r - rgba.g) / d + T{ 4 }) / T{ 6 };
 		}

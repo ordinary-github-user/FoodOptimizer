@@ -2,7 +2,7 @@
 #include "../Concepts/LinearContainer.h"
 #include "../Concepts/Sig.h"
 #include "../ElementOf.h"
-#include "../IndexTypeOf.h"
+#include "../IndexOf.h"
 namespace Algo
 {
 	constexpr auto count_if($LinearContainer auto&& elements, auto&& match)noexcept -> IndexOf<decltype(elements)>

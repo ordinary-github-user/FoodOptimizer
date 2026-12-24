@@ -6,9 +6,9 @@
 #include "../Concepts/Constructible.h"
 #include "../Concepts/Printable.h"
 #include "../Concepts/Reference.h"
+#include "../Like.h"
 #include "../Macro/MovForward.h"
 #include "../Macro/PlacementNew.h"
-#include "../Traits/Like.h"
 #if defined(__cpp_trivial_union)
 	#warning todo: constexpr StaticVector
 #endif

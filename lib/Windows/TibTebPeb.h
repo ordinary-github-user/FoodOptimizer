@@ -9,13 +9,13 @@
 #include "../Util/DisableWarning.h"
 #include "../Util/Inline.h"
 #include "../Util/Macro/Equal.h"
-#include "../Util/Macro/If.h"
+#include "../Util/Macro/IfElse.h"
 #include "../Util/Macro/PaddedStruct.h"
 #include "../Util/Macro/Pragma.h"
 #include "../Util/TextEncoding/TextEncodingStringConvertStatic.h"
 #include "ApiSetMap.h"
 #include "Structs/WinStructs.h"
-#include "WinSock2_NoMinMax.h"
+#include "Windows_NoMinMax.h"
 namespace Windows
 {
 	struct ThisPeb;

@@ -9,15 +9,15 @@
 #include "../Concepts/Same.h"
 #include "../Concepts/String.h"
 #include "../ElementOf.h"
-#include "../IndexTypeOf.h"
+#include "../IndexOf.h"
 #include "../Inline.h"
 #include "../Iota.h"
-#include "../Macro/If.h"
+#include "../Like.h"
+#include "../Macro/IfElse.h"
 #include "../Macro/MovForward.h"
 #include "../StaticAssert.h"
 #include "../StrcmpImpl.h"
 #include "../StringLexicographicalCompare.h"
-#include "../Traits/Like.h"
 #define FIXED_STRING_IMPL																																									\
 template<class Self>INLINE constexpr IndexOf<Self> index_of(this Self&& self, const ElementOf<Self>& e)noexcept { return static_cast<IndexOf<Self>>(__builtin_addressof(e)-self.data()); }	\
 template<class Self>INLINE constexpr IndexOf<Self> index_of(this Self&& self, const ElementOf<Self>* p)noexcept { return static_cast<IndexOf<Self>>(p - self.data()); }						\

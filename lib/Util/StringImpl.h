@@ -1,9 +1,8 @@
 #pragma once
 #include "BytePatternBoyerMooreSearch.h"
-#include "Constant.h"
 #include "DataStructures/FixedStringImpl.h"
 #include "ElementOf.h"
-#include "IndexTypeOf.h"
+#include "IndexOf.h"
 #include "Inline.h"
 #include "Strcmp.h"
 struct StringImpl

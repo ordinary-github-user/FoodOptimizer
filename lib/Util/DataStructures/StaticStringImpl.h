@@ -7,10 +7,10 @@
 #include "../Concepts/Constructible.h"
 #include "../Concepts/LinearContainer.h"
 #include "../Concepts/String.h"
+#include "../Like.h"
 #include "../Macro/MovForward.h"
 #include "../StringImpl.h"
 #include "../Tags/Uninitialized.h"
-#include "../Traits/Like.h"
 template<$Char T, usize N>
 struct StaticString: StringImpl
 {

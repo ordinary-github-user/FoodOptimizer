@@ -8,7 +8,7 @@
 #include "../Meta.h"
 #include "Empty.h"
 #include "ForEach.h"
-#include "If.h"
+#include "IfElse.h"
 #include "Last.h"
 #include "PopBack.h"
 #if TEMPLATE_FOR && VARIADIC_STRUCTURED_BINDING && META
@@ -153,5 +153,5 @@
 	#define DEFINE_LEXI_REQUIRES_GE(x) {l.x>=r.x}->$Same<bool>;
 	#define DEFINE_LEXI_REQUIRES_E(x) {l.x==r.x}->$Same<bool>;
 	#define DEFINE_LEXI_REQUIRES_NE(x) {l.x!=r.x}->$Same<bool>;
-	#define DEFINE_LEXI_ASSERT_FIELDS(...) static_assert(all_unique<FOR_EACH_COMMA(DEFINE_LEXI_MAKE_FIXED_STRING,__VA_ARGS__)>);
+	#define DEFINE_LEXI_ASSERT_FIELDS(...) static_assert(unique_values<FOR_EACH_COMMA(DEFINE_LEXI_MAKE_FIXED_STRING,__VA_ARGS__)>);
 #endif

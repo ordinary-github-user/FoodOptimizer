@@ -7,9 +7,9 @@
 #include "ElementAt.h"
 #include "FunctionName.h"
 #include "Inline.h"
-#include "Macro/If.h"
+#include "Like.h"
+#include "Macro/IfElse.h"
 #include "Macro/MovForward.h"
-#include "Traits/Like.h"
 namespace details
 {
 #if !(VARIADIC_STRUCTURED_BINDING && PACK_INDEXING)
@@ -149,32 +149,31 @@ namespace Aggregate
 	#else
 		constexpr auto size{ compact<[]static
 		{
-			[[maybe_unused]] auto&& [..._] = T{};
+			[[maybe_unused]] auto&& [..._] = details::fake_object<T>;
 			return sizeof...(_);
 		}()>};
 	#endif
 
-	template<$Aggregate T>
-	INLINE constexpr void for_each(T&& x, auto&& action)noexcept
+	INLINE constexpr void for_each($Aggregate auto&& x, auto&& action)noexcept
 	{
 		[[maybe_unused]] auto&& [...xs] = x;
-		(..., FWD(action)(static_cast<Like<T, decltype(xs)>>(xs)));
+		(..., FWD(action)(FWD_LIKE(x, xs)));
 	}
 
-	template<usize Index>
+	template<usize index>
 	INLINE constexpr decltype(auto) at($Aggregate auto&& x)noexcept
 	{
 		[[maybe_unused]] auto&& [...xs] = x;
-		return static_cast<Like<decltype(x), decltype(xs...[Index])>>(xs...[Index]);
+		return FWD_LIKE(x, xs...[index]);
 	}
 
-	template<$Aggregate T, usize Index>
-	using type_at = decltype(at<Index>(std::declval<T>()));
+	template<$Aggregate T, usize index>
+	using type_at = decltype(at<index>(std::declval<T>()));
 #else
-	template<$Aggregate T, usize Cap = 32>
+	template<$Aggregate T, usize cap = 32>
 	constexpr auto size
 	{
-		compact<[]<usize Min = 0, usize Range = Cap>(this auto&& self)
+		compact<[]<usize Min = 0, usize Range = cap>(this auto&& self)
 		{
 			/* */if constexpr (Range == 0)return Min - 1;
 			else if constexpr (Range == 1)return details::is_aggregate_constructible_from_n<std::remove_cvref_t<T>, Min> ? Min : Min - 1;
@@ -183,22 +182,21 @@ namespace Aggregate
 		}()>
 	};
 
-	template<$Aggregate T>
-	INLINE constexpr void for_each(T&& x, auto&& action)noexcept
+	INLINE constexpr void for_each($Aggregate auto&& x, auto&& action)noexcept
 	{
-		details::ForEachImpl<size<T>>::operator()(FWD(x), FWD(action));
+		details::ForEachImpl<size<decltype(x)>>::operator()(FWD(x), FWD(action));
 	}
 
-	template<usize Index>
+	template<usize index>
 	INLINE constexpr decltype(auto) at($Aggregate auto&& x)noexcept
 	{
-		return details::AtImpl<size<std::remove_cvref_t<decltype(x)>>, Index>::operator()(FWD(x));
+		return details::AtImpl<size<std::remove_cvref_t<decltype(x)>>, index>::operator()(FWD(x));
 	}
 
-	template<$Aggregate T, usize Index>
-	using type_at = decltype(details::AtImpl<size<T>, Index>::operator()(std::declval<T>()));
+	template<$Aggregate T, usize index>
+	using type_at = decltype(details::AtImpl<size<T>, index>::operator()(std::declval<T>()));
 #endif
-	template<$Aggregate T, usize Index>
-	constexpr FixedString name{ details::field_name<IF_ELSE(MSVC,details::ref{at<Index>(details::fake_object<T>)},at<Index>(details::fake_object<T>))>() };
+	template<$Aggregate T, usize index>
+	constexpr FixedString name{ details::field_name<IF_ELSE(MSVC,details::ref{at<index>(details::fake_object<T>)},at<index>(details::fake_object<T>))>() };
 }
 template<class T, usize N>concept $AggregateOfSize = __is_aggregate(std::remove_cvref_t<T>) && Aggregate::size<std::remove_cvref_t<T>> == N;

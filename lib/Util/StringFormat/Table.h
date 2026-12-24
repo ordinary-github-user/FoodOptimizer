@@ -7,7 +7,7 @@
 #include "../DataStructures/StringSso.h"
 #include "../Identity.h"
 #include "../Iota.h"
-#include "../Traits/Like.h"
+#include "../Like.h"
 #include "../TypeAt.h"
 #include "StringBuilder.h"
 //dynamic rows
@@ -33,10 +33,10 @@ struct TableImpl<T, Cols...>
 	constexpr TableImpl(auto&&...args)noexcept requires requires{ decltype(rows){args...}; }: rows{FWD(args)...}{}
 
 	constexpr Row size()const noexcept { return rows.size(); }
-	template<class Self>constexpr LikePtr<Self, std::array<String, col_count>> data(this Self&& self)noexcept { return &self.rows[0]; }
-	template<class Self>constexpr LikePtr<Self, std::array<String, col_count>> begin(this Self&& self)noexcept { return &self.rows[0]; }
-	template<class Self>constexpr LikePtr<Self, std::array<String, col_count>> end(this Self&& self)noexcept { return &self.rows[col_count]; }
-	template<class Self>constexpr Like<Self, std::array<String, col_count>> operator[](this Self&& self, Row index)noexcept { return static_cast<Like<Self, std::array<String, col_count>>>(FWD(self).rows[index]); }
+	template<class Self>constexpr LikePtr<Self, std::array<String, col_count>> data(this Self&& self)noexcept { return self.rows.begin(); }
+	template<class Self>constexpr LikePtr<Self, std::array<String, col_count>> begin(this Self&& self)noexcept { return self.rows.begin(); }
+	template<class Self>constexpr LikePtr<Self, std::array<String, col_count>> end(this Self&& self)noexcept { return self.rows.end(); }
+	template<class Self>constexpr Like<Self, std::array<String, col_count>> operator[](this Self&& self, Row index)noexcept { return FWD_LIKE(self, self.rows[index]); }
 
 	template<class Stream>
 	friend constexpr Stream& operator<<(Stream& os, const TableImpl& table)noexcept

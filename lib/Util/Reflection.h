@@ -2,12 +2,12 @@
 #include "AggregateImpl.h"
 #include "Compiler.h"
 #include "Concepts/CArray.h"
-#include "Constant.h"
 #include "DataStructures/TStringImpl.h"
-#include "IndexOf.h"
+#include "ImmediateValue.h"
+#include "IndexOfType.h"
+#include "Like.h"
 #include "Macro/ArgCount.h"
 #include "Macro/ForEach.h"
-#include "Traits/Like.h"
 #include "TypeAt.h"
 #define REFLECTION_MEMBER(type,name,...) DEPAREN(type) name __VA_ARGS__;
 #define REFLECTION_TYPE(type,name,...) ,DEPAREN(type)
@@ -53,17 +53,17 @@ namespace details
 {
 	template<class, usize>struct NameImpl;
 
-	template<$ManualReflection T, usize Index>
-	struct NameImpl<T, Index>
+	template<$ManualReflection T, usize index>
+	struct NameImpl<T, index>
 	{
-		static constexpr auto value{ T::template member_name<Index> };
+		static constexpr auto value{ T::template member_name<index> };
 	};
 
-	template<$Aggregate T, usize Index>
+	template<$Aggregate T, usize index>
 	requires(!$ManualReflection<T>)
-	struct NameImpl<T, Index>
+	struct NameImpl<T, index>
 	{
-		static constexpr auto value{ tstring<Aggregate::name<T, Index>> };
+		static constexpr auto value{ tstring<Aggregate::name<T, index>> };
 	};
 
 	template<class>struct SizeImpl;
@@ -84,30 +84,30 @@ namespace details
 
 namespace Reflection
 {
-	template<class T, usize Index>
-	constexpr auto name{ details::NameImpl<std::remove_cvref_t<T>, Index>::value };
+	template<class T, usize index>
+	constexpr auto name{ details::NameImpl<std::remove_cvref_t<T>, index>::value };
 
 	template<class T>
 	constexpr auto size{ details::SizeImpl<std::remove_cvref_t<T>>::value };
 
-	template<usize Index, $Aggregate T>
+	template<usize index, $Aggregate T>
 	requires(!$ManualReflection<T>)
 	INLINE constexpr decltype(auto) at(T&& x)noexcept
 	{
 #if VARIADIC_STRUCTURED_BINDING && PACK_INDEXING
 		[[maybe_unused]] auto&& [...xs] = x;
-		return static_cast<Like<decltype(x), decltype(xs...[Index])>>(xs...[Index]);
+		return FWD_LIKE(x, xs...[index]);
 #else
-		return details::AtImpl<Aggregate::size<std::remove_cvref_t<T>>, Index>::operator()(FWD(x));
+		return details::AtImpl<Aggregate::size<std::remove_cvref_t<T>>, index>::operator()(FWD(x));
 #endif
 	};
 
-	template<usize Index>
+	template<usize index>
 	INLINE constexpr decltype(auto) at($ManualReflection auto&& x)noexcept
 	{
-		return FWD(x).template member_at<Index>();
+		return FWD(x).template member_at<index>();
 	};
 
-	template<class T, usize Index>
-	using type_at = std::remove_cvref_t<decltype(at<Index>(std::declval<T>()))>;
+	template<class T, usize index>
+	using type_at = std::remove_cvref_t<decltype(at<index>(std::declval<T>()))>;
 }

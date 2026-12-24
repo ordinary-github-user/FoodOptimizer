@@ -14,7 +14,7 @@
 #include "../Util/DataStructures/OptionalImpl.h"
 #include "../Util/DataStructures/StaticVector.h"
 #include "../Util/Identity.h"
-#include "../Util/IndexTypeOf.h"
+#include "../Util/IndexOf.h"
 #include "../Util/Inline.h"
 #include "../Util/Iota.h"
 #include "../Util/Macro/Equal.h"
@@ -58,7 +58,7 @@ namespace Windows
 					std::bit_cast<u32(__stdcall*)(void*)>(+action),//returns whatever is in eax when action return
 					nullptr,
 				#else
-					std::bit_cast<u32(__stdcall*)(void*)>(Identity<void(__stdcall*)(usize)>{ [](usize arg) IF_ELSE(EQUAL(BITNESS, 64), static,) {std::bit_cast<decltype(+action)>(arg)(); } }),//returns whatever is in eax when action return
+					std::bit_cast<u32(__stdcall*)(void*)>(Identity<void(__stdcall*)(usize)>{ [](usize arg) IF(EQUAL(BITNESS, 64), static) {std::bit_cast<decltype(+action)>(arg)(); } }),//returns whatever is in eax when action return
 					std::bit_cast<void*>(+action),
 				#endif
 					flags,
@@ -73,7 +73,7 @@ namespace Windows
 					THREAD_ALL_ACCESS,
 					nullptr,
 					NTDLL::NtCurrentProcess(),
-					std::bit_cast<u32(__stdcall*)(void*)>(Identity<void(__stdcall*)(usize)>{ [] (usize pParam) IF_ELSE(EQUAL(BITNESS,64),static,) { std::bit_cast<Functor>(static_cast<UnsignedBytes<sizeof(Functor)>>(pParam))(); }}),//returns whatever is in eax when action return
+					std::bit_cast<u32(__stdcall*)(void*)>(Identity<void(__stdcall*)(usize)>{ [] (usize pParam) IF(EQUAL(BITNESS,64),static) { std::bit_cast<Functor>(static_cast<UnsignedBytes<sizeof(Functor)>>(pParam))(); }}),//returns whatever is in eax when action return
 					std::bit_cast<void*>(usize{ std::bit_cast<UnsignedBytes<sizeof(Functor)>>(action) }),
 					flags,
 					0,
@@ -90,7 +90,7 @@ namespace Windows
 					THREAD_ALL_ACCESS,
 					nullptr,
 					NTDLL::NtCurrentProcess(),
-					std::bit_cast<u32(__stdcall*)(void*)>(Identity<void(__stdcall*)(Functor*)>{ [] (Functor* pParam) IF_ELSE(EQUAL(BITNESS, 64), static,) { (*pParam)(); delete pParam; }}),//returns whatever is in eax when action return
+					std::bit_cast<u32(__stdcall*)(void*)>(Identity<void(__stdcall*)(Functor*)>{ [] (Functor* pParam) IF(EQUAL(BITNESS, 64), static) { (*pParam)(); delete pParam; }}),//returns whatever is in eax when action return
 					new Functor{ FWD(action) },
 					flags,
 					0,

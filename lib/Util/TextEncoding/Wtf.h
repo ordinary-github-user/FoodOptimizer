@@ -3,9 +3,9 @@
 #include "../Concepts/LinearContainer.h"
 #include "../Concepts/Sig.h"
 #include "../Concepts/Size.h"
+#include "../Concepts/String.h"
 #include "../ElementOf.h"
-#include "../IndexTypeOf.h"
-#include "../Inline.h"
+#include "../IndexOf.h"
 #include "../Macro/UnsignedCast.h"
 #define WTF_IN_RANGE(x,l,h) (UNSIGNED(x)>=UnsignedBytes<sizeof(std::remove_cvref_t<decltype(x)>)>{l}&&UNSIGNED(x)<=UnsignedBytes<sizeof(std::remove_cvref_t<decltype(x)>)>{h})
 namespace Wtf8
@@ -132,7 +132,7 @@ namespace Wtf8
 		/* */if constexpr (size == 1) return   UNSIGNED(pBegin[0]);
 		else if constexpr (size == 2) return ((UNSIGNED(pBegin[0]) & u8(0b11111)) << 6) |  (UNSIGNED(pBegin[1]) & u8(0b111111));
 		else if constexpr (size == 3) return ((UNSIGNED(pBegin[0]) & u8(0b1111)) << 12) | ((UNSIGNED(pBegin[1]) & u8(0b111111)) << 6)  | ((UNSIGNED(pBegin[2]) & u8(0b111111)));
-		else if constexpr (size == 4) return ((UNSIGNED(pBegin[0]) & u8(0b111)) << 18)  | ((UNSIGNED(pBegin[1]) & u8(0b111111)) << 12) | ((UNSIGNED(pBegin[2]) & u8(0b111111)) << 6) | ((UNSIGNED(pBegin[3]) & u8(0b111111)));
+		else if constexpr (size == 4) return ((UNSIGNED(pBegin[0]) & u8(0b111))  << 18) | ((UNSIGNED(pBegin[1]) & u8(0b111111)) << 12) | ((UNSIGNED(pBegin[2]) & u8(0b111111)) << 6) | ((UNSIGNED(pBegin[3]) & u8(0b111111)));
 	}
 
 	//assume valid
@@ -308,3 +308,12 @@ namespace Wtf16
 	}
 }
 #undef WTF_IN_RANGE
+
+namespace Wtf
+{
+	constexpr void for_each_codepoint($StringOfCharSizeAny<1, 2> auto&& str, $Sig<void(const u32)> auto&& action)noexcept
+	{
+		if constexpr (sizeof(ElementOf<decltype(str)>) == 1)Wtf8 ::decode(str, FWD(action));
+		else                                                Wtf16::decode(str, FWD(action));
+	}
+}

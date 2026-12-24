@@ -1,6 +1,6 @@
 #include "lib/Util/StringFormat/Table.h"
 #include "lib/Windows/CommandLine.h"
-#include "lib/Windows/Console/CliConsole.h"
+#include "lib/Windows/Console/Cli.h"
 #include "lib/Windows/File/File.h"
 #include "lib/Windows/File/SuperiorMonitor.h"
 #include "FoodOptimizer.h"

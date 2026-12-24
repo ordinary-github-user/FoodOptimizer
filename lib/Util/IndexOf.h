@@ -1,26 +1,16 @@
 #pragma once
-#include "Compact.h"
-#include "Concepts/Same.h"
-template<class T, class...Ts>
-requires(($Same<T, Ts>+...) == 1)
-constexpr Compact<sizeof...(Ts)> index_of_type{ [] static
+#include <utility>
+namespace details
 {
-	Compact<sizeof...(Ts)> result{};
-	(void)((!$Same<T, Ts> ? (++result, true) : false)&&...);
-	return result;
-}() };
+	template<class>
+	struct IndexOfImpl;
 
-consteval bool relaxed_equal(auto l, auto r)noexcept
-{
-	if constexpr (requires{l == r; })return l == r;
-	else return false;
+	template<class T>
+	requires(requires(const T x) { x.size(); })
+	struct IndexOfImpl<T>
+	{
+		using type = std::remove_cvref_t<decltype(std::declval<T>().size())>;
+	};
 }
-
-template<auto X, auto...Xs>
-requires((relaxed_equal(X, Xs) + ...) == 1)
-constexpr Compact<sizeof...(Xs)> index_of_value{ [] static
-{
-	Compact<sizeof...(Xs)> result{};
-	(void)((!relaxed_equal(X, Xs) ? (++result, true) : false)&&...);//in case != is faulty
-	return result;
-}() };
+template<class T>
+using IndexOf = details::IndexOfImpl<std::remove_cvref_t<T>>::type;

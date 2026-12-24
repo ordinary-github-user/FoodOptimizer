@@ -1,7 +1,7 @@
 #pragma once
 #include "../Concepts/Integral.h"
 #include "../ElementOf.h"
-#include "../Traits/Like.h"
+#include "../Like.h"
 template<class Buffer>
 struct StringBuilderImpl
 {

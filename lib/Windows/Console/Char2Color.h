@@ -1,7 +1,7 @@
 #pragma once
 #include "../../Math/Color.h"
 #include "../../Util/Compact.h"
-#include "ConsoleSequence.h"
+#include "Sequence.h"
 namespace Windows
 {
 	template<$Char Char, c8...c>

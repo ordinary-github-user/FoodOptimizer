@@ -10,15 +10,15 @@
 #include "../Concepts/Sig.h"
 #include "../ElementAt.h"
 #include "../ElementOf.h"
-#include "../IndexTypeOf.h"
+#include "../IndexOf.h"
 #include "../Inline.h"
-#include "../Macro/If.h"
+#include "../Like.h"
+#include "../Macro/IfElse.h"
 #include "../Macro/MovForward.h"
 #include "../Macro/PlacementNew.h"
 #include "../ReversePointer.h"
 #include "../Tags/Uninitialized.h"
 #include "../Traits.h"
-#include "../Traits/Like.h"
 #include "Allocator.h"
 #include "IntegerSequence.h"
 template<$NotCvref T, $UInt S = usize>
@@ -50,7 +50,7 @@ struct DynamicArray
 	INLINE constexpr DynamicArray(S s, auto&&...args)noexcept requires requires{T{ FWD(args)... }; } :DynamicArray{ uninitialized, s }
 	{
 		for (T& x : *this)
-			CTOR_CONST_AT(__builtin_addressof(x), FWD(args)...);
+			CTOR_CONST(x, FWD(args)...);
 	}
 	INLINE constexpr DynamicArray(const T* pBegin, const T* pEnd)noexcept : DynamicArray{ uninitialized, static_cast<S>(pEnd - pBegin) }
 	{

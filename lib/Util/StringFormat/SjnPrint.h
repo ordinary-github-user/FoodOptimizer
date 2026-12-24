@@ -35,7 +35,7 @@ namespace Sjn//(S)uperior (J)son (N)otation
 	DEFINE_ENUM(PrintMode, u8, start, array_element, object_value);
 
 	template<class>
-	constexpr bool must_pack{ false };
+	constexpr bool must_pack{};
 
 	template<class T>//use sjn_print_pack to declare custom struct should be packed
 	requires requires{sjn_print_pack(std::declval<T>()); }
@@ -79,13 +79,13 @@ namespace Sjn//(S)uperior (J)son (N)otation
 
 	template<$Reflection T>//struct need no colon before it
 	requires(!$ForEach<T> && !$String<T> && !requires{sjn_print_colon(std::declval<T>()); })
-	constexpr bool need_colon<T> { false };
+	constexpr bool need_colon<T> {};
 
 	template<$String T>//string need no colon before it
-	constexpr bool need_colon<T> { false };
+	constexpr bool need_colon<T> {};
 
 	template<$Char T>
-	constexpr bool need_colon<T> { false };
+	constexpr bool need_colon<T> {};
 
 	template<class T>
 	requires($Floating<T> || ($Int<T> && !$Char<T>) || __is_enum(std::remove_cvref_t<T>) || $WrapperAnyOf<T, bool, u8, u16, u32, u64, i8, i16, i32, i64, f32, f64>)
@@ -93,11 +93,11 @@ namespace Sjn//(S)uperior (J)son (N)otation
 
 	template<$ForEach T>//array need no colon before it
 	requires(!$String<T>)
-	constexpr bool need_colon<T> { false };
+	constexpr bool need_colon<T> {};
 
 	template<$TupleLike T>//tuple need no colon before it
 	requires(!$LinearContainer<T> && !$Reflection<T>)
-	constexpr bool need_colon<T> { false };
+	constexpr bool need_colon<T> {};
 
 	template<PrintingOptions, class>
 	constexpr auto comment_of_impl{ TString<c8>{} };

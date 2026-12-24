@@ -1,7 +1,7 @@
 #pragma once
 #include <type_traits>
 #include "../Compiler.h"
-#include "../Traits/Like.h"
+#include "../Like.h"
 #if BARRY && !CLANG_CL
 	#include <meta>
 	__macro FWD_IMPL(std::meta::token_sequence tokens) { return^^{ static_cast<decltype(\(tokens))&&>(\(tokens)) }; }

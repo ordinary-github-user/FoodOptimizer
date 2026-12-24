@@ -3,9 +3,8 @@
 #include "Compact.h"
 #include "Compiler.h"
 #include "Concepts/Same.h"
-#include "IndexOf.h"
+#include "IndexOfType.h"
 #include "Iota.h"
-#include "Macro/If.h"
 #include "Macro/Pragma.h"
 #include "TypeAt.h"
 template<class...Ts>

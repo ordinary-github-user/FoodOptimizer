@@ -7,7 +7,7 @@
 #include "../../Util/ElementOf.h"
 #include "../../Util/EnumDefinition.h"
 #include "../../Util/StringViewImpl.h"
-#include "../WinSock2_NoMinMax.h"
+#include "../Windows_NoMinMax.h"
 namespace Windows
 {
 	FLAG(ConsoleInputMode,u32)
@@ -289,8 +289,8 @@ namespace Windows
 		struct Data
 		{
 			u32 count{};
-			u8 unknown0{ 0 };
-			u8 unknown1{ 0 };
+			u8 unknown0{};
+			u8 unknown1{};
 			u8 unknown2{ 1 };
 			u8 unused{};
 		};

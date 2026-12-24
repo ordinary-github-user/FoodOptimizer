@@ -1,59 +1,56 @@
 #pragma once
 #include "Compact.h"
+#include "Compiler.h"
 #include "Concepts/Integral.h"
 #include "Concepts/Same.h"
 #include "Inline.h"
+#include "Macro/IfElse.h"
 #include "StaticAssert.h"
-template<$UInt T, bool Up, $UInt Result = T>
+template<$UInt T, bool up, $UInt Result = T>
 struct IotaIterator
 {
 	T value;
-	INLINE constexpr Result operator*()const noexcept { return static_cast<Result>(value); }
-	INLINE constexpr IotaIterator& operator++()noexcept { if constexpr (Up)++value; else --value; return *this; }
+	INLINE constexpr Result operator*()const noexcept
+	{
+	#if MSVC//msvc bug: https://godbolt.org/z/zo43fEqcx
+		if constexpr(!up)return static_cast<Result>(value - 1);else
+	#endif
+		return static_cast<Result>(value);
+	}
+	INLINE constexpr IotaIterator& operator++()noexcept { if constexpr (up)++value; else --value; return *this; }
 	INLINE constexpr bool operator!=(IotaIterator r)const noexcept { return value != r.value; }
-	INLINE friend constexpr T operator-(IotaIterator l, IotaIterator r)noexcept{if constexpr (Up)return static_cast<T>(l.value - r.value);else return static_cast<T>(r.value - l.value);}
-	INLINE friend constexpr IotaIterator operator-(IotaIterator l, $Int auto r)noexcept { if constexpr (Up) return { static_cast<T>(l.value - r) }; else return { static_cast<T>(l.value + r) }; }
-	INLINE friend constexpr IotaIterator operator+(IotaIterator l, $Int auto r)noexcept { if constexpr (Up) return { static_cast<T>(l.value + r) }; else return { static_cast<T>(l.value - r) }; }
-	INLINE friend constexpr IotaIterator operator+($Int auto l, IotaIterator r)noexcept { if constexpr (Up) return { static_cast<T>(r.value + l) }; else return { static_cast<T>(r.value - l) }; }
+	INLINE friend constexpr T operator-(IotaIterator l, IotaIterator r)noexcept{if constexpr (up)return static_cast<T>(l.value - r.value);else return static_cast<T>(r.value - l.value);}
+	INLINE friend constexpr IotaIterator operator-(IotaIterator l, $Int auto r)noexcept { if constexpr (up) return { static_cast<T>(l.value - r) }; else return { static_cast<T>(l.value + r) }; }
+	INLINE friend constexpr IotaIterator operator+(IotaIterator l, $Int auto r)noexcept { if constexpr (up) return { static_cast<T>(l.value + r) }; else return { static_cast<T>(l.value - r) }; }
+	INLINE friend constexpr IotaIterator operator+($Int auto l, IotaIterator r)noexcept { if constexpr (up) return { static_cast<T>(r.value + l) }; else return { static_cast<T>(r.value - l) }; }
 };
 
-template<$UInt T, T Begin, T End, bool Up>
-requires(Up ? (Begin <= End || End == 0) : (Begin >= End || End == T(-1)))
+template<$UInt T, T start, T finish, bool up>
+requires(up ? (start <= finish || finish == 0) : (start >= finish || finish == T(-1)))
 struct TIota
 {
-#if 1
-	using Result = Compact<(Begin == End) ? T{}: (Up? static_cast<T>(End - 1): Begin)>;
-#else
-	using Result = Compact<[]static
-	{
-		T max{};
-		for (T i{ Begin }; i != End; Up ? ++i : --i)
-			if (i > max)
-				max = i;
-		return max;
-	}()>;
-#endif
-	static consteval IotaIterator<T, Up, Result> begin()noexcept { return { Begin }; }
-	static consteval IotaIterator<T, Up, Result> end()noexcept { return { End }; }
-	static consteval auto size()noexcept { return compact<Up ? T(End - Begin) : T(Begin - End)>; }
-	template<usize Index>requires(Index < size())consteval friend auto get(TIota)noexcept { return compact<Up ? (Begin + Index) : (Begin - Index)>; }
+	using Result = Compact<(start == finish) ? T{}: (up? static_cast<T>(finish - 1): start)>;
+	static consteval IotaIterator<T, up, Result> begin()noexcept{ return { IF_ELSE(MSVC, static_cast<T>(start  + !up), start ) }; }
+	static consteval IotaIterator<T, up, Result> end  ()noexcept{ return { IF_ELSE(MSVC, static_cast<T>(finish + !up), finish) }; }
+	static consteval auto size()noexcept { return compact<up ? T(finish - start) : T(start - finish)>; }
+	template<usize Index>requires(Index < size())consteval friend auto get(TIota)noexcept { return compact<up ? (start + Index) : (start - Index)>; }
 };
 namespace std
 {
-	template<$UInt T, T Begin, T End, bool Up>
-	struct tuple_size<TIota<T, Begin, End, Up>>
+	template<$UInt T, T start, T finish, bool up>
+	struct tuple_size<TIota<T, start, finish, up>>
 	{
-		static constexpr auto value{ compact<Up ? T(End - Begin) : T(Begin - End)> };
+		static constexpr auto value{ compact<up ? T(finish - start) : T(start - finish)> };
 	};
-	template<usize Index, $UInt T, T Begin, T End, bool Up>
-	struct tuple_element<Index, TIota<T, Begin, End, Up>>
+	template<usize Index, $UInt T, T start, T finish, bool up>
+	struct tuple_element<Index, TIota<T, start, finish, up>>
 	{
-		using type = Compact<Up ? (Begin + Index) : (Begin - Index)>;
+		using type = Compact<up ? (start + Index) : (start - Index)>;
 	};
 }
 
-template<$UInt T, T Begin, T End>consteval TIota<Compact<T(End - 1), T(Begin - 1)>, compact<T(End - 1)>, compact<T(Begin - 1)>, 0> reversed(TIota<T, Begin, End, 1>)noexcept { return {}; }
-template<$UInt T, T Begin, T End>consteval TIota<Compact<T(End + 1), T(Begin + 1)>, compact<T(End + 1)>, compact<T(Begin + 1)>, 1> reversed(TIota<T, Begin, End, 0>)noexcept { return {}; }
+template<$UInt T, T start, T finish>consteval TIota<Compact<T(finish - 1), T(start - 1)>, compact<T(finish - 1)>, compact<T(start - 1)>, 0> reversed(TIota<T, start, finish, 1>)noexcept { return {}; }
+template<$UInt T, T start, T finish>consteval TIota<Compact<T(finish + 1), T(start + 1)>, compact<T(finish + 1)>, compact<T(start + 1)>, 1> reversed(TIota<T, start, finish, 0>)noexcept { return {}; }
 
 template<u64...args>
 requires((sizeof...(args) == 1 || sizeof...(args) == 2))
@@ -61,13 +58,13 @@ constexpr auto iota{ []static
 {
 	using T = Compact<args...>;
 	static constexpr T params[]{ args... };
-	static constexpr T begin{ (sizeof...(args) == 1) ? T{} : params[0] };
-	static constexpr T end  { params[(sizeof...(args) == 2)]};
-	/* */if constexpr (begin == end)											return TIota<u8, 0, 0, true>{};
-	else if constexpr (begin > T{} && begin < end && end == u64{ 0x100 })		return TIota<u8, static_cast<u8>(begin), 0, true>{};
-	else if constexpr (begin > T{} && begin < end && end == u64{ 0x10000 })		return TIota<u16, static_cast<u16>(begin), 0, true>{};
-	else if constexpr (begin > T{} && begin < end && end == u64{ 0x100000000 })	return TIota<u32, static_cast<u32>(begin), 0, true>{};
-	else																		return TIota<T, begin, end, begin <= end>{};
+	static constexpr T start { (sizeof...(args) == 1) ? T{} : params[0] };
+	static constexpr T finish{ params[(sizeof...(args) == 2)]};
+	/* */if constexpr (start == finish)                                              return TIota<u8, 0, 0, true>{};
+	else if constexpr (start > T{} && start < finish && finish == u64{ 0x100 })      return TIota<u8, static_cast<u8>(start), 0, true>{};
+	else if constexpr (start > T{} && start < finish && finish == u64{ 0x10000 })    return TIota<u16, static_cast<u16>(start), 0, true>{};
+	else if constexpr (start > T{} && start < finish && finish == u64{ 0x100000000 })return TIota<u32, static_cast<u32>(start), 0, true>{};
+	else                                                                             return TIota<T, start, finish, start <= finish>{};
 }() };
 
 STATIC_ASSERT(1 == sizeof(*iota<0>.begin()));
@@ -177,15 +174,15 @@ IOTA_TEST2(1, 257);
 #undef IOTA_TEST1
 #undef IOTA_TEST2
 
-template<$UInt T, bool Up>
+template<$UInt T, bool up>
 struct Iota//[start, finish)
 {
 	const T start;
 	const T finish;
-	INLINE constexpr IotaIterator<T, Up> begin()const noexcept { return { start }; }
-	INLINE constexpr IotaIterator<T, Up> end()const noexcept { return { finish }; }
-	INLINE friend constexpr Iota<T, !Up> reversed(const Iota& range)noexcept requires( Up) { return { .start{T(range.finish - 1)}, .finish{T(range.start - 1)} }; }
-	INLINE friend constexpr Iota<T, !Up> reversed(const Iota& range)noexcept requires(!Up) { return { .start{T(range.finish + 1)}, .finish{T(range.start + 1)} }; }
+	INLINE constexpr IotaIterator<T, up> begin()const noexcept{ return { IF_ELSE(MSVC, static_cast<T>(start  + !up), start ) }; }
+	INLINE constexpr IotaIterator<T, up> end  ()const noexcept{ return { IF_ELSE(MSVC, static_cast<T>(finish + !up), finish) }; }
+	INLINE friend constexpr Iota<T, !up> reversed(const Iota& range)noexcept requires( up) { return { .start{T(range.finish - 1)}, .finish{T(range.start - 1)} }; }
+	INLINE friend constexpr Iota<T, !up> reversed(const Iota& range)noexcept requires(!up) { return { .start{T(range.finish + 1)}, .finish{T(range.start + 1)} }; }
 	INLINE friend constexpr bool operator==(const Iota&, const Iota&)noexcept = default;
 };
 
@@ -202,13 +199,12 @@ struct IotaUp//[start, finish)
 	INLINE friend constexpr IotaDown<T, static_cast<T>(start - 1)> reversed(IotaUp range)noexcept { return { .start{T(range.finish - 1)} }; }
 	INLINE friend constexpr bool operator==(const IotaUp&, const IotaUp&)noexcept = default;
 };
-
 template<$UInt T, T finish>
 struct IotaDown//[start, finish)
 {
 	const T start;
-	INLINE constexpr IotaIterator<T, 0> begin()const noexcept { return { start }; }
-	INLINE constexpr IotaIterator<T, 0> end()const noexcept { return { finish }; }
+	INLINE constexpr IotaIterator<T, 0> begin()const noexcept{ return { IF_ELSE(MSVC, static_cast<T>(start  + 1), start ) }; }
+	INLINE constexpr IotaIterator<T, 0> end  ()const noexcept{ return { IF_ELSE(MSVC, static_cast<T>(finish + 1), finish) }; }
 	INLINE friend constexpr IotaUp<T, static_cast<T>(finish + 1)> reversed(IotaDown range)noexcept { return { .finish{T(range.start + 1)} }; }
 	INLINE friend constexpr bool operator==(const IotaDown&, const IotaDown&)noexcept = default;
 };
@@ -230,7 +226,7 @@ STATIC_ASSERT(iota_up<u8>(1,255) == reversed(reversed(iota_up<u8>(1,255))));
 	{															\
 		static constexpr auto end{compact<to>};					\
 		constexpr auto range{iota_up<T>(end)};					\
-		usize i{ 0 };											\
+		usize i{};												\
 		auto iBegin{ range.begin() };							\
 		const auto iEnd{ range.end() };							\
 		for (;;)												\

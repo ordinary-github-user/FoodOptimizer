@@ -5,9 +5,9 @@
 #include "../Concepts/Integral.h"
 #include "../ElementOf.h"
 #include "../Inline.h"
+#include "../Like.h"
 #include "../Macro/MovForward.h"
 #include "../Macro/PlacementNew.h"
-#include "../Traits/Like.h"
 namespace Algo
 {
 	INLINE constexpr void copy_assign($ForEach auto&& container, auto pDest)noexcept
